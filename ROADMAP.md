@@ -191,12 +191,12 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 **Objetivo:** dejar claro qué se va a construir y cómo se sabrá que funciona.
 
 **Tareas:**
-- [ ] Crear el repositorio (GitHub), licencia y `README` inicial.
-- [ ] Escribir la visión del proyecto y el alcance de la v1 (niveles N1, N2 y N3; N4 y N5 son extensiones planificadas).
-- [ ] Definir **métricas de éxito**, por ejemplo: error medio absoluto menor de 1 mm en objetos de hasta 10 cm bajo condiciones controladas.
-- [ ] Decidir convenciones: unidades (mm), sistema de coordenadas, formato de salida.
+- [x] Crear el repositorio (GitHub), licencia y `README` inicial.
+- [x] Escribir la visión del proyecto y el alcance de la v1 (niveles N1, N2 y N3; N4 y N5 son extensiones planificadas).
+- [x] Definir **métricas de éxito**, por ejemplo: error medio absoluto menor de 1 mm en objetos de hasta 10 cm bajo condiciones controladas.
+- [x] Decidir convenciones: unidades (mm), sistema de coordenadas, formato de salida.
 - [ ] Crear tablero de tareas (GitHub Projects o similar) con las fases de este roadmap.
-- [ ] Definir la **política del catálogo**: cada entrada exige fuente y tolerancia.
+- [x] Definir la **política del catálogo**: cada entrada exige fuente y tolerancia.
 
 **Entregable:** repo inicializado con documento de visión.
 
@@ -209,9 +209,9 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 **Objetivo:** tener el entorno listo y la base teórica necesaria.
 
 **Tareas técnicas:**
-- [ ] Configurar entorno con `uv`/Poetry, `ruff`, `mypy`, `pytest`, `pre-commit`.
-- [ ] Primer workflow de GitHub Actions que ejecute tests y linters.
-- [ ] Verificar instalación de OpenCV y lectura de imágenes con orientación EXIF correcta.
+- [x] Configurar entorno con `uv`/Poetry, `ruff`, `mypy`, `pytest`, `pre-commit`.
+- [x] Primer workflow de GitHub Actions que ejecute tests y linters.
+- [x] Verificar instalación de OpenCV y lectura de imágenes con orientación EXIF correcta.
 
 **Teoría a estudiar (con notebook de prácticas):**
 - [ ] **Modelo pinhole** de cámara: matriz intrínseca `K`, distorsión radial y tangencial.
