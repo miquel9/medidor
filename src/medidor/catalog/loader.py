@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import os
+from collections import defaultdict
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
 
-from medidor.catalog.models import Category, Reference
+from medidor.catalog.models import Category, Reference, Shape
+
+_YamlLoader: type[yaml.SafeLoader] = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
 class CatalogError(ValueError):
@@ -16,30 +21,44 @@ class CatalogError(ValueError):
 
 
 class Catalog:
-    """Validated collection of reference objects indexed by unique ID."""
+    """Validated collection of reference objects indexed by ID, category, and shape."""
 
     def __init__(self, references: list[Reference]) -> None:
-        self._references: list[Reference] = []
+        self._references: tuple[Reference, ...] = tuple(references)
         self._by_id: dict[str, Reference] = {}
-        for ref in references:
+        by_category: dict[Category, list[Reference]] = defaultdict(list)
+        by_shape: dict[Shape, list[Reference]] = defaultdict(list)
+
+        for ref in self._references:
             if ref.id in self._by_id:
                 raise CatalogError(f"Duplicate reference id '{ref.id}' in catalog")
             self._by_id[ref.id] = ref
-            self._references.append(ref)
+            by_category[ref.category].append(ref)
+            by_shape[ref.shape].append(ref)
+
+        self._by_category: dict[Category, tuple[Reference, ...]] = {
+            k: tuple(v) for k, v in by_category.items()
+        }
+        self._by_shape: dict[Shape, tuple[Reference, ...]] = {
+            k: tuple(v) for k, v in by_shape.items()
+        }
 
     @property
-    def references(self) -> list[Reference]:
+    def references(self) -> tuple[Reference, ...]:
         """Return all references in load order."""
-        return list(self._references)
+        return self._references
 
     def by_id(self, ref_id: str) -> Reference:
         """Return a reference by its unique ID or raise KeyError."""
         return self._by_id[ref_id]
 
-    def by_category(self, category: Category | str) -> list[Reference]:
-        """Return all references matching the given category."""
-        cat = Category(category)
-        return [ref for ref in self._references if ref.category == cat]
+    def by_category(self, category: Category | str) -> tuple[Reference, ...]:
+        """Return all references matching the given category in O(1)."""
+        return self._by_category.get(Category(category), ())
+
+    def by_shape(self, shape: Shape | str) -> tuple[Reference, ...]:
+        """Return all references matching the given shape in O(1)."""
+        return self._by_shape.get(Shape(shape), ())
 
     def __len__(self) -> int:
         return len(self._references)
@@ -55,7 +74,7 @@ def load_catalog_file(path: str | Path) -> list[Reference]:
         raise FileNotFoundError(f"Catalog file not found: {file_path}")
 
     try:
-        raw = yaml.safe_load(file_path.read_text(encoding="utf-8"))
+        raw: Any = yaml.load(file_path.read_text(encoding="utf-8"), Loader=_YamlLoader)
     except yaml.YAMLError as exc:
         raise CatalogError(f"Invalid YAML in {file_path.name}: {exc}") from exc
 
@@ -77,12 +96,19 @@ def load_catalog_file(path: str | Path) -> list[Reference]:
     return references
 
 
+def _resolve_default_catalog_dir() -> Path:
+    env_dir = os.environ.get("MEDIDOR_CATALOG_DIR")
+    if env_dir:
+        return Path(env_dir)
+    repo_dir = Path(__file__).resolve().parents[3] / "catalog"
+    if repo_dir.is_dir():
+        return repo_dir
+    return Path.cwd() / "catalog"
+
+
 def load_catalog(catalog_dir: str | Path | None = None) -> Catalog:
     """Load and validate all ``*.yaml`` files in a catalog directory."""
-    if catalog_dir is None:
-        root = Path(__file__).resolve().parents[3] / "catalog"
-    else:
-        root = Path(catalog_dir)
+    root = _resolve_default_catalog_dir() if catalog_dir is None else Path(catalog_dir)
 
     if not root.is_dir():
         raise FileNotFoundError(f"Catalog directory not found: {root}")

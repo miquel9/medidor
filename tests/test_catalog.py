@@ -34,6 +34,30 @@ def test_load_default_catalog_succeeds() -> None:
     cards = catalog.by_category(Category.CARD)
     assert any(ref.id == "card_id1" for ref in cards)
 
+    rectangles = catalog.by_shape(Shape.RECTANGLE)
+    assert any(ref.id == "paper_a4" for ref in rectangles)
+    assert all(ref.shape == Shape.RECTANGLE for ref in rectangles)
+
+
+def test_rectangle_auto_computes_aspect_ratio(tmp_path: Path) -> None:
+    """Rectangles without an explicit aspect_ratio get it computed automatically."""
+    yaml_file = tmp_path / "auto_ratio.yaml"
+    yaml_file.write_text(
+        """
+- id: rect_auto
+  name: Auto Ratio Rect
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 100.0, height: 50.0 }
+  tolerance_mm: 0.1
+  source: "Test Standard"
+""".strip(),
+        encoding="utf-8",
+    )
+
+    refs = load_catalog_file(yaml_file)
+    assert refs[0].aspect_ratio == pytest.approx(2.0)
+
 
 def test_missing_source_raises_catalog_error(tmp_path: Path) -> None:
     """Catalog policy requires every entry to have a non-empty source."""

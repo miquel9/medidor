@@ -32,7 +32,7 @@ class Category(StrEnum):
 class Dimensions(BaseModel):
     """Physical dimensions in millimeters (all values must be strictly positive)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     width: float | None = Field(default=None, gt=0)
     height: float | None = Field(default=None, gt=0)
@@ -44,7 +44,7 @@ class Dimensions(BaseModel):
 class Source(BaseModel):
     """Official standard or verified source backing a reference's dimensions."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(min_length=1)
     url: str | None = None
@@ -62,7 +62,7 @@ class Source(BaseModel):
 class Reference(BaseModel):
     """A single normalized reference object entry in the catalog."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str = Field(min_length=1, pattern=r"^[a-z0-9_]+$")
     name: str = Field(min_length=1)
@@ -94,15 +94,14 @@ class Reference(BaseModel):
         if self.shape == Shape.RECTANGLE:
             if dims.width is None or dims.height is None:
                 raise ValueError("rectangle requires both 'width' and 'height' in dimensions_mm")
-            if self.aspect_ratio is not None:
-                major = max(dims.width, dims.height)
-                minor = min(dims.width, dims.height)
-                expected_ratio = major / minor
-                if abs(self.aspect_ratio - expected_ratio) > 0.02:
-                    raise ValueError(
-                        f"aspect_ratio {self.aspect_ratio} does not match "
-                        f"dimensions ({expected_ratio:.3f})"
-                    )
+            expected_ratio = max(dims.width, dims.height) / min(dims.width, dims.height)
+            if self.aspect_ratio is None:
+                object.__setattr__(self, "aspect_ratio", round(expected_ratio, 4))
+            elif abs(self.aspect_ratio - expected_ratio) > 0.02:
+                raise ValueError(
+                    f"aspect_ratio {self.aspect_ratio} does not match "
+                    f"dimensions ({expected_ratio:.3f})"
+                )
         elif self.shape in (Shape.CIRCLE, Shape.SPHERE):
             if dims.diameter is None:
                 raise ValueError(f"{self.shape.value} requires 'diameter' in dimensions_mm")
