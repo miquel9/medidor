@@ -1,0 +1,47 @@
+- id: coin_usd_1c
+  name: Moneda de 1 centavo USD (Penny)
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 19.05 }
+  tolerance_mm: 0.1
+  source: "United States Mint"
+
+- id: coin_usd_5c
+  name: Moneda de 5 centavos USD (Nickel)
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 21.21 }
+  tolerance_mm: 0.1
+  source: "United States Mint"
+
+- id: coin_usd_10c
+  name: Moneda de 10 centavos USD (Dime)
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 17.91 }
+  tolerance_mm: 0.1
+  source: "United States Mint"
+
+- id: coin_usd_25c
+  name: Moneda de 25 centavos USD (Quarter)
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 24.26 }
+  tolerance_mm: 0.1
+  source: "United States Mint"
+
+- id: coin_usd_50c
+  name: Moneda de 50 centavos USD (Half Dollar)
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 30.61 }
+  tolerance_mm: 0.1
+  source: "United States Mint"
+
+- id: coin_usd_1
+  name: Moneda de 1 dólar USD
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 26.49 }
+  tolerance_mm: 0.1
+  source: "United States Mint"

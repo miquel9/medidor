@@ -9,6 +9,8 @@ dependencies = [
     "numpy>=1.26",
     "opencv-python-headless>=4.9",
     "pillow>=10.0",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
 ]
 
 [dependency-groups]
@@ -17,6 +19,7 @@ dev = [
     "pre-commit>=3.7",
     "pytest>=8.0",
     "ruff>=0.6",
+    "types-pyyaml>=6.0",
 ]
 
 [build-system]

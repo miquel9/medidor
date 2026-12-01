@@ -1,0 +1,69 @@
+- id: coin_gbp_1p
+  name: Moneda de 1 penique GBP
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 20.30 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"
+
+- id: coin_gbp_2p
+  name: Moneda de 2 peniques GBP
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 25.90 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"
+
+- id: coin_gbp_5p
+  name: Moneda de 5 peniques GBP
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 18.00 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"
+
+- id: coin_gbp_10p
+  name: Moneda de 10 peniques GBP
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 24.50 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"
+
+- id: coin_gbp_20p
+  name: Moneda de 20 peniques GBP
+  category: coin
+  shape: polygon
+  sides: 7
+  dimensions_mm: { diameter: 21.40 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"
+  notes: "Heptagonal (curva de ancho constante)"
+
+- id: coin_gbp_50p
+  name: Moneda de 50 peniques GBP
+  category: coin
+  shape: polygon
+  sides: 7
+  dimensions_mm: { diameter: 27.30 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"
+  notes: "Heptagonal (curva de ancho constante)"
+
+- id: coin_gbp_1
+  name: Moneda de 1 libra GBP
+  category: coin
+  shape: polygon
+  sides: 12
+  dimensions_mm: { diameter: 23.43 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"
+  notes: "12 lados (dodecagonal)"
+
+- id: coin_gbp_2
+  name: Moneda de 2 libras GBP
+  category: coin
+  shape: circle
+  dimensions_mm: { diameter: 28.40 }
+  tolerance_mm: 0.1
+  source: "The Royal Mint"

@@ -1,0 +1,19 @@
+- id: paper_a4
+  name: Folio DIN A4
+  category: paper
+  shape: rectangle
+  dimensions_mm: { width: 297.0, height: 210.0 }
+  tolerance_mm: 1.5
+  source: "ISO 216"
+  aspect_ratio: 1.414
+  notes: "Estándar internacional de papel A4"
+
+- id: paper_us_letter
+  name: Papel US Letter (Carta)
+  category: paper
+  shape: rectangle
+  dimensions_mm: { width: 279.4, height: 215.9 }
+  tolerance_mm: 1.5
+  source: "ANSI/ASME Y14.1"
+  aspect_ratio: 1.294
+  notes: "Estándar norteamericano (8.5 x 11 pulgadas)"

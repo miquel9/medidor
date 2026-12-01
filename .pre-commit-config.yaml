@@ -21,4 +21,6 @@ repos:
         additional_dependencies:
           - numpy>=1.26
           - pillow>=10.0
+          - pydantic>=2.7
           - pytest>=8.0
+          - types-pyyaml>=6.0

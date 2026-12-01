@@ -1,0 +1,62 @@
+- id: banknote_eur_5
+  name: Billete de 5 euros
+  category: banknote
+  shape: rectangle
+  dimensions_mm: { width: 120.0, height: 62.0 }
+  tolerance_mm: 1.0
+  source: "Banco Central Europeo"
+  aspect_ratio: 1.935
+
+- id: banknote_eur_10
+  name: Billete de 10 euros
+  category: banknote
+  shape: rectangle
+  dimensions_mm: { width: 127.0, height: 67.0 }
+  tolerance_mm: 1.0
+  source: "Banco Central Europeo"
+  aspect_ratio: 1.896
+
+- id: banknote_eur_20
+  name: Billete de 20 euros
+  category: banknote
+  shape: rectangle
+  dimensions_mm: { width: 133.0, height: 72.0 }
+  tolerance_mm: 1.0
+  source: "Banco Central Europeo"
+  aspect_ratio: 1.847
+
+- id: banknote_eur_50
+  name: Billete de 50 euros
+  category: banknote
+  shape: rectangle
+  dimensions_mm: { width: 140.0, height: 77.0 }
+  tolerance_mm: 1.0
+  source: "Banco Central Europeo"
+  aspect_ratio: 1.818
+
+- id: banknote_eur_100
+  name: Billete de 100 euros
+  category: banknote
+  shape: rectangle
+  dimensions_mm: { width: 147.0, height: 82.0 }
+  tolerance_mm: 1.0
+  source: "Banco Central Europeo"
+  aspect_ratio: 1.793
+
+- id: banknote_eur_200
+  name: Billete de 200 euros
+  category: banknote
+  shape: rectangle
+  dimensions_mm: { width: 153.0, height: 82.0 }
+  tolerance_mm: 1.0
+  source: "Banco Central Europeo"
+  aspect_ratio: 1.866
+
+- id: banknote_eur_500
+  name: Billete de 500 euros
+  category: banknote
+  shape: rectangle
+  dimensions_mm: { width: 160.0, height: 82.0 }
+  tolerance_mm: 1.0
+  source: "Banco Central Europeo"
+  aspect_ratio: 1.951

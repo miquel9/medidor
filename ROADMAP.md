@@ -253,11 +253,11 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 ```
 
 **Tareas:**
-- [ ] Definir modelos Pydantic (`Reference`, `Shape`, `Dimensions`, `Source`).
-- [ ] Cargador y validador del catálogo (error claro si falta fuente o tolerancia).
-- [ ] Carga del catálogo inicial (ver [sección 7](#7-catálogo-inicial-de-referencias)).
+- [x] Definir modelos Pydantic (`Reference`, `Shape`, `Dimensions`, `Source`).
+- [x] Cargador y validador del catálogo (error claro si falta fuente o tolerancia).
+- [x] Carga del catálogo inicial (ver [sección 7](#7-catálogo-inicial-de-referencias)).
 - [ ] **Verificar cada medida contra la fuente oficial** y, si es posible, con un calibre propio. Registrar la verificación.
-- [ ] Tests: unicidad de `id`, valores positivos, formas coherentes con sus dimensiones.
+- [x] Tests: unicidad de `id`, valores positivos, formas coherentes con sus dimensiones.
 
 **Entregable:** catálogo v0 con tests.
 

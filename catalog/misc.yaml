@@ -1,0 +1,70 @@
+- id: optical_disc_cd_dvd
+  name: Disco óptico CD / DVD estándar
+  category: misc
+  shape: circle
+  dimensions_mm: { diameter: 120.0, hole_diameter: 15.0 }
+  tolerance_mm: 0.2
+  source: "ECMA-130 / ISO/IEC 10149"
+  notes: "Diámetro exterior 120 mm y agujero central 15 mm"
+
+- id: battery_aa
+  name: Pila cilíndrica AA (LR6)
+  category: misc
+  shape: cylinder
+  dimensions_mm: { diameter: 14.5, height: 50.5 }
+  tolerance_mm: 0.5
+  source: "IEC 60086-2 (LR6)"
+  notes: "Verificar por marca; tolerancia según norma IEC"
+
+- id: license_plate_eu
+  name: Matrícula europea estándar
+  category: misc
+  shape: rectangle
+  dimensions_mm: { width: 520.0, height: 110.0 }
+  tolerance_mm: 2.0
+  source: "Reglamento UE / ECE R70"
+  aspect_ratio: 4.727
+  notes: "Útil en exteriores"
+
+- id: pallet_eur_epal
+  name: Palé europeo (EUR / EPAL 1)
+  category: misc
+  shape: rectangle
+  dimensions_mm: { width: 1200.0, height: 800.0 }
+  tolerance_mm: 5.0
+  source: "EPAL / UIC 435-2"
+  aspect_ratio: 1.500
+  notes: "Útil en almacenes y exteriores"
+
+- id: ball_ping_pong
+  name: Pelota de tenis de mesa (40+)
+  category: misc
+  shape: sphere
+  dimensions_mm: { diameter: 40.0 }
+  tolerance_mm: 0.5
+  source: "ITTF Technical Leaflet T3"
+
+- id: ball_tennis
+  name: Pelota de tenis estándar
+  category: misc
+  shape: sphere
+  dimensions_mm: { diameter: 67.0 }
+  tolerance_mm: 1.6
+  source: "ITF Rules of Tennis (65.4-68.6 mm)"
+
+- id: soda_can_330ml
+  name: Lata de refresco 330 ml
+  category: misc
+  shape: cylinder
+  dimensions_mm: { diameter: 66.0, height: 115.0 }
+  tolerance_mm: 2.0
+  source: "Estándar industrial 330 ml (verificar con calibre)"
+  notes: "La tapa superior tiene un diámetro ligeramente menor que el cuerpo"
+
+- id: rubiks_cube_3x3
+  name: Cubo de Rubik 3x3 estándar
+  category: misc
+  shape: box
+  dimensions_mm: { length: 57.0, width: 57.0, height: 57.0 }
+  tolerance_mm: 1.5
+  source: "Especificación clásica 3x3 (verificar por marca)"

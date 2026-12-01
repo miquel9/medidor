@@ -1,0 +1,29 @@
+- id: card_id1
+  name: Tarjeta ISO/IEC 7810 ID-1
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 85.60, height: 53.98 }
+  tolerance_mm: 0.1
+  source: "ISO/IEC 7810"
+  aspect_ratio: 1.586
+  notes: "Tarjetas bancarias, carnet de conducir, DNI electrónico"
+
+- id: sim_mini
+  name: Tarjeta SIM (formato mini / 2FF)
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 25.00, height: 15.00 }
+  tolerance_mm: 0.1
+  source: "ETSI TS 102 221"
+  aspect_ratio: 1.667
+  notes: "Estándar de tarjetas SIM 2FF"
+
+- id: playing_card_poker
+  name: Carta de póker estándar
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 88.90, height: 63.50 }
+  tolerance_mm: 0.5
+  source: "USPCC Poker Standard (2.5 x 3.5 in)"
+  aspect_ratio: 1.400
+  notes: "Puede variar ligeramente según fabricante"
