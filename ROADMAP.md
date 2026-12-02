@@ -290,13 +290,13 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 **Objetivo:** convertir píxeles a milímetros de forma correcta.
 
 **Tareas:**
-- [ ] **Calibración de cámara** con tablero de ajedrez (`calibrateCamera`) y guardado de parámetros.
-- [ ] Corrección de distorsión (`undistort`) y análisis de cuánto mejora el error.
-- [ ] Uso de la **distancia focal del EXIF** como estimación cuando no hay calibración.
-- [ ] Cálculo de **homografía** referencia→imagen y rectificación a vista cenital.
-- [ ] Escala en el plano rectificado (mm/px) y su incertidumbre.
-- [ ] Caso de referencia circular: manejo de la elipse proyectada.
-- [ ] Tests con imágenes sintéticas generadas con cámara virtual (la verdad es conocida).
+- [x] **Calibración de cámara** con tablero de ajedrez (`calibrateCamera`) y guardado de parámetros.
+- [x] Corrección de distorsión (`undistort`) y análisis de cuánto mejora el error.
+- [x] Uso de la **distancia focal del EXIF** como estimación cuando no hay calibración.
+- [x] Cálculo de **homografía** referencia→imagen y rectificación a vista cenital.
+- [x] Escala en el plano rectificado (mm/px) y su incertidumbre.
+- [x] Caso de referencia circular: manejo de la elipse proyectada.
+- [x] Tests con imágenes sintéticas generadas con cámara virtual (la verdad es conocida).
 
 **Entregable:** módulo `geometry/` y `calibration/` con tests sintéticos.
 
