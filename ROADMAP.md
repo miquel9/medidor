@@ -270,12 +270,12 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 **Objetivo:** detectar con OpenCV las referencias más sencillas sin ML.
 
 **Tareas:**
-- [ ] Preprocesado: escala de grises, desenfoque, normalización de iluminación (CLAHE).
-- [ ] **Rectángulos** (tarjetas, billetes, folios): bordes (Canny), contornos, `approxPolyDP`, filtrado por relación de aspecto.
-- [ ] **Círculos** (monedas, CD): transformada de Hough y/o ajuste de **elipses** (`fitEllipse`) para tolerar perspectiva.
-- [ ] Refinado de **esquinas con precisión subpíxel** (`cornerSubPix`).
-- [ ] Puntuación de confianza por detección.
-- [ ] Visualización de depuración (superponer detecciones en la imagen).
+- [x] Preprocesado: escala de grises, desenfoque, normalización de iluminación (CLAHE).
+- [x] **Rectángulos** (tarjetas, billetes, folios): bordes (Canny), contornos, `approxPolyDP`, filtrado por relación de aspecto.
+- [x] **Círculos** (monedas, CD): transformada de Hough y/o ajuste de **elipses** (`fitEllipse`) para tolerar perspectiva.
+- [x] Refinado de **esquinas con precisión subpíxel** (`cornerSubPix`).
+- [x] Puntuación de confianza por detección.
+- [x] Visualización de depuración (superponer detecciones en la imagen).
 
 **Retos a documentar:** reflejos, fondos con textura, sombras, objetos que se tocan.
 

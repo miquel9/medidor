@@ -1,0 +1,326 @@
+"""Classical OpenCV detectors for planar rectangular and circular references."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import cv2
+import numpy as np
+from numpy.typing import NDArray
+
+from medidor.catalog.models import Reference, Shape
+from medidor.detection.models import Detection
+from medidor.detection.preprocess import PreprocessConfig, preprocess_for_edges
+
+
+def order_quad_points(pts: NDArray[np.float32]) -> NDArray[np.float32]:
+    """Order 4 2D points as (top-left, top-right, bottom-right, bottom-left)."""
+    ordered = np.zeros((4, 2), dtype=np.float32)
+    sums = pts.sum(axis=1)
+    diffs = np.diff(pts, axis=1).reshape(-1)
+    ordered[0] = pts[int(np.argmin(sums))]
+    ordered[2] = pts[int(np.argmax(sums))]
+    ordered[1] = pts[int(np.argmin(diffs))]
+    ordered[3] = pts[int(np.argmax(diffs))]
+    return ordered
+
+
+def refine_corners_subpixel(
+    gray: NDArray[np.uint8],
+    corners: NDArray[np.float32],
+    win_size: int = 5,
+) -> NDArray[np.float32]:
+    """Refine corner coordinates to subpixel accuracy using ``cv2.cornerSubPix``."""
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.01)
+    pts = corners.reshape(-1, 1, 2).astype(np.float32).copy()
+    refined = cv2.cornerSubPix(gray, pts, (win_size, win_size), (-1, -1), criteria)
+    return np.asarray(refined.reshape(-1, 2), dtype=np.float32)
+
+
+def _quad_edge_lengths(ordered: NDArray[np.float32]) -> tuple[float, float, float, float]:
+    top = float(np.linalg.norm(ordered[1] - ordered[0]))
+    right = float(np.linalg.norm(ordered[2] - ordered[1]))
+    bottom = float(np.linalg.norm(ordered[3] - ordered[2]))
+    left = float(np.linalg.norm(ordered[0] - ordered[3]))
+    return top, right, bottom, left
+
+
+def _score_quad(
+    ordered: NDArray[np.float32],
+    aspect_ratio: float,
+    target_aspect_ratio: float | None,
+) -> float:
+    top, right, bottom, left = _quad_edge_lengths(ordered)
+    if min(top, right, bottom, left) <= 1.0:
+        return 0.0
+
+    # Symmetry of opposite sides (1.0 when parallel & equal length)
+    sym_horiz = min(top, bottom) / max(top, bottom)
+    sym_vert = min(left, right) / max(left, right)
+    symmetry_score = 0.5 * (sym_horiz + sym_vert)
+
+    # Corner orthogonality (penalize extreme skew)
+    cosines: list[float] = []
+    for idx in range(4):
+        p_prev = ordered[(idx - 1) % 4]
+        p_curr = ordered[idx]
+        p_next = ordered[(idx + 1) % 4]
+        v1 = p_prev - p_curr
+        v2 = p_next - p_curr
+        denom = float(np.linalg.norm(v1) * np.linalg.norm(v2))
+        if denom > 1e-6:
+            cosines.append(abs(float(np.dot(v1, v2)) / denom))
+    ortho_score = 1.0 - (sum(cosines) / len(cosines)) if cosines else 0.0
+
+    base_score = 0.6 * symmetry_score + 0.4 * ortho_score
+    if target_aspect_ratio is not None:
+        ratio_err = abs(aspect_ratio - target_aspect_ratio) / target_aspect_ratio
+        ratio_score = max(0.0, 1.0 - ratio_err)
+        base_score = 0.5 * base_score + 0.5 * ratio_score
+
+    return float(np.clip(base_score, 0.0, 1.0))
+
+
+def _detect_rectangles_from_preprocessed(
+    gray: NDArray[np.uint8],
+    edges: NDArray[np.uint8],
+    scale: float,
+    *,
+    target_aspect_ratio: float | None = None,
+    aspect_tolerance: float = 0.25,
+    min_area_ratio: float = 0.005,
+    max_area_ratio: float = 0.90,
+    reference_id: str | None = None,
+) -> list[Detection]:
+    img_area = float(gray.shape[0] * gray.shape[1])
+    min_area = img_area * min_area_ratio
+    max_area = img_area * max_area_ratio
+
+    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    detections: list[Detection] = []
+
+    for cnt in contours:
+        area = float(cv2.contourArea(cnt))
+        if area < min_area or area > max_area:
+            continue
+
+        peri = float(cv2.arcLength(cnt, True))
+        approx = cv2.approxPolyDP(cnt, 0.02 * peri, True)
+        if len(approx) != 4 or not cv2.isContourConvex(approx):
+            continue
+
+        ordered = order_quad_points(approx.reshape(4, 2).astype(np.float32))
+        refined = refine_corners_subpixel(gray, ordered)
+
+        top, right, bottom, left = _quad_edge_lengths(refined)
+        mean_w = 0.5 * (top + bottom)
+        mean_h = 0.5 * (left + right)
+        if min(mean_w, mean_h) <= 1.0:
+            continue
+
+        ratio = max(mean_w, mean_h) / min(mean_w, mean_h)
+        if target_aspect_ratio is not None:
+            rel_diff = abs(ratio - target_aspect_ratio) / target_aspect_ratio
+            if rel_diff > aspect_tolerance:
+                continue
+
+        conf = _score_quad(refined, ratio, target_aspect_ratio)
+        scaled_pts = refined * scale
+        corners_tuple = tuple((float(pt[0]), float(pt[1])) for pt in scaled_pts)
+        dx = float(refined[1, 0] - refined[0, 0])
+        dy = float(refined[1, 1] - refined[0, 1])
+        angle = float(np.degrees(np.arctan2(dy, dx)))
+
+        detections.append(
+            Detection(
+                shape=Shape.RECTANGLE,
+                confidence=round(conf, 4),
+                area_px=round(area * (scale**2), 2),
+                aspect_ratio=round(ratio, 4),
+                reference_id=reference_id,
+                corners=corners_tuple,
+                angle_deg=round(angle, 2),
+            )
+        )
+
+    detections.sort(key=lambda d: d.confidence, reverse=True)
+    return detections
+
+
+def _detect_circles_from_preprocessed(
+    gray: NDArray[np.uint8],
+    edges: NDArray[np.uint8],
+    scale: float,
+    *,
+    min_radius_px: int = 10,
+    max_radius_px: int | None = None,
+    min_circularity: float = 0.65,
+    reference_id: str | None = None,
+) -> list[Detection]:
+    work_min_r = max(4.0, float(min_radius_px) / scale)
+    work_max_r = (
+        float(max_radius_px) / scale if max_radius_px is not None else 0.45 * min(gray.shape[:2])
+    )
+    min_area = float(np.pi * (work_min_r**2))
+    max_area = float(np.pi * (work_max_r**2))
+
+    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    detections: list[Detection] = []
+
+    for cnt in contours:
+        if len(cnt) < 5:
+            continue
+        area = float(cv2.contourArea(cnt))
+        if area < min_area or area > max_area:
+            continue
+
+        peri = float(cv2.arcLength(cnt, True))
+        if peri <= 1e-6:
+            continue
+
+        circularity = 4.0 * np.pi * area / (peri * peri)
+        if circularity < min_circularity:
+            continue
+
+        (cx, cy), (axis1, axis2), angle = cv2.fitEllipse(cnt)
+        if min(axis1, axis2) <= 1.0:
+            continue
+
+        major = max(axis1, axis2)
+        minor = min(axis1, axis2)
+        ellipse_area = 0.25 * np.pi * major * minor
+        if ellipse_area <= 1e-6:
+            continue
+
+        area_fit = min(area, ellipse_area) / max(area, ellipse_area)
+        conf = float(np.clip(0.55 * min(circularity, 1.0) + 0.45 * area_fit, 0.0, 1.0))
+
+        detections.append(
+            Detection(
+                shape=Shape.CIRCLE,
+                confidence=round(conf, 4),
+                area_px=round(area * (scale**2), 2),
+                aspect_ratio=round(major / minor, 4),
+                reference_id=reference_id,
+                center=(round(float(cx * scale), 2), round(float(cy * scale), 2)),
+                axes=(round(float(major * scale), 2), round(float(minor * scale), 2)),
+                angle_deg=round(float(angle), 2),
+            )
+        )
+
+    detections.sort(key=lambda d: d.confidence, reverse=True)
+    return detections
+
+
+def detect_rectangles(
+    image_bgr: NDArray[np.uint8],
+    *,
+    target_aspect_ratio: float | None = None,
+    aspect_tolerance: float = 0.25,
+    min_area_ratio: float = 0.005,
+    max_area_ratio: float = 0.90,
+    reference_id: str | None = None,
+    config: PreprocessConfig | None = None,
+) -> list[Detection]:
+    """Detect planar rectangular reference candidates in a BGR image."""
+    gray, edges, scale = preprocess_for_edges(image_bgr, config)
+    return _detect_rectangles_from_preprocessed(
+        gray,
+        edges,
+        scale,
+        target_aspect_ratio=target_aspect_ratio,
+        aspect_tolerance=aspect_tolerance,
+        min_area_ratio=min_area_ratio,
+        max_area_ratio=max_area_ratio,
+        reference_id=reference_id,
+    )
+
+
+def detect_circles(
+    image_bgr: NDArray[np.uint8],
+    *,
+    min_radius_px: int = 10,
+    max_radius_px: int | None = None,
+    min_circularity: float = 0.65,
+    reference_id: str | None = None,
+    config: PreprocessConfig | None = None,
+) -> list[Detection]:
+    """Detect circular/elliptical reference candidates in a BGR image."""
+    gray, edges, scale = preprocess_for_edges(image_bgr, config)
+    return _detect_circles_from_preprocessed(
+        gray,
+        edges,
+        scale,
+        min_radius_px=min_radius_px,
+        max_radius_px=max_radius_px,
+        min_circularity=min_circularity,
+        reference_id=reference_id,
+    )
+
+
+def detect_from_catalog(
+    image_bgr: NDArray[np.uint8],
+    references: Sequence[Reference],
+    *,
+    aspect_tolerance: float = 0.20,
+    config: PreprocessConfig | None = None,
+) -> list[Detection]:
+    """Detect candidates matching a set of catalog references in a single image pass."""
+    gray, edges, scale = preprocess_for_edges(image_bgr, config)
+
+    rect_refs = [r for r in references if r.shape == Shape.RECTANGLE]
+    circle_refs = [r for r in references if r.shape == Shape.CIRCLE]
+
+    results: list[Detection] = []
+    if rect_refs:
+        raw_rects = _detect_rectangles_from_preprocessed(gray, edges, scale)
+        for det in raw_rects:
+            best_ref: Reference | None = None
+            best_err = aspect_tolerance
+            for ref in rect_refs:
+                if ref.aspect_ratio is None:
+                    continue
+                err = abs(det.aspect_ratio - ref.aspect_ratio) / ref.aspect_ratio
+                if err <= best_err:
+                    best_err = err
+                    best_ref = ref
+            if best_ref is not None:
+                results.append(det.model_copy(update={"reference_id": best_ref.id}))
+
+    if circle_refs:
+        raw_circles = _detect_circles_from_preprocessed(gray, edges, scale)
+        default_circle_id = circle_refs[0].id if len(circle_refs) == 1 else None
+        for det in raw_circles:
+            results.append(det.model_copy(update={"reference_id": default_circle_id}))
+
+    results.sort(key=lambda d: d.confidence, reverse=True)
+    return results
+
+
+def draw_detections(
+    image_bgr: NDArray[np.uint8],
+    detections: Sequence[Detection],
+) -> NDArray[np.uint8]:
+    """Render detected rectangles, ellipses, and confidence labels onto a copy of ``image_bgr``."""
+    canvas = image_bgr.copy()
+    for det in detections:
+        label = f"{det.reference_id or det.shape.value} ({det.confidence:.2f})"
+        if det.corners is not None:
+            pts = np.array(det.corners, dtype=np.int32).reshape(-1, 1, 2)
+            cv2.polylines(canvas, [pts], isClosed=True, color=(0, 220, 0), thickness=2)
+            for cx, cy in det.corners:
+                cv2.circle(canvas, (int(round(cx)), int(round(cy))), 4, (0, 0, 255), -1)
+            anchor = (int(round(det.corners[0][0])), max(20, int(round(det.corners[0][1])) - 8))
+            cv2.putText(canvas, label, anchor, cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 220, 0), 2)
+        elif det.center is not None and det.axes is not None:
+            center_i = (int(round(det.center[0])), int(round(det.center[1])))
+            axes_i = (
+                max(1, int(round(det.axes[0] / 2.0))),
+                max(1, int(round(det.axes[1] / 2.0))),
+            )
+            cv2.ellipse(canvas, center_i, axes_i, det.angle_deg, 0, 360, (255, 180, 0), 2)
+            cv2.circle(canvas, center_i, 4, (0, 0, 255), -1)
+            anchor = (center_i[0] - axes_i[0], max(20, center_i[1] - axes_i[1] - 8))
+            cv2.putText(canvas, label, anchor, cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 180, 0), 2)
+
+    return canvas
