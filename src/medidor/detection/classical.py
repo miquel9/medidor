@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 import cv2
 import numpy as np
@@ -147,6 +148,56 @@ def _detect_rectangles_from_preprocessed(
     return detections
 
 
+def _refit_ellipse_inliers(
+    contour: NDArray[Any],
+    initial_ellipse: tuple[Sequence[float], Sequence[float], float],
+) -> tuple[Sequence[float], Sequence[float], float]:
+    """Reject contour outlier bumps (e.g. shadows) and refit the ellipse."""
+    pts = contour.reshape(-1, 2).astype(np.float64)
+    (cx, cy), (w, h), ang = initial_ellipse
+    a, b = w / 2.0, h / 2.0
+    if min(a, b) <= 1.0 or len(pts) < 10:
+        return initial_ellipse
+
+    rad = np.deg2rad(ang)
+    cos_a, sin_a = np.cos(rad), np.sin(rad)
+    dx = pts[:, 0] - cx
+    dy = pts[:, 1] - cy
+    xr = dx * cos_a + dy * sin_a
+    yr = -dx * sin_a + dy * cos_a
+    norm_r = np.sqrt((xr / a) ** 2 + (yr / b) ** 2)
+    err_px = np.abs(norm_r - 1.0) * min(a, b)
+
+    thresh = max(3.0, 0.02 * min(a, b))
+    inliers = pts[err_px <= thresh]
+    if len(inliers) < 8 or len(inliers) == len(pts):
+        return initial_ellipse
+
+    return cv2.fitEllipse(inliers.astype(np.float32))
+
+
+def _deduplicate_circles(detections: list[Detection]) -> list[Detection]:
+    """Suppress duplicate overlapping circle detections, keeping highest confidence."""
+    kept: list[Detection] = []
+    for det in detections:
+        if det.center is None or det.axes is None:
+            kept.append(det)
+            continue
+        r_det = 0.5 * max(det.axes)
+        duplicate = False
+        for prev in kept:
+            if prev.center is None or prev.axes is None:
+                continue
+            r_prev = 0.5 * max(prev.axes)
+            dist = float(np.hypot(det.center[0] - prev.center[0], det.center[1] - prev.center[1]))
+            if dist < 0.5 * max(r_det, r_prev):
+                duplicate = True
+                break
+        if not duplicate:
+            kept.append(det)
+    return kept
+
+
 def _detect_circles_from_preprocessed(
     gray: NDArray[np.uint8],
     edges: NDArray[np.uint8],
@@ -174,15 +225,23 @@ def _detect_circles_from_preprocessed(
         if area < min_area or area > max_area:
             continue
 
-        peri = float(cv2.arcLength(cnt, True))
-        if peri <= 1e-6:
+        hull = cv2.convexHull(cnt)
+        if len(hull) < 5:
+            continue
+        hull_area = float(cv2.contourArea(hull))
+        if hull_area <= 1e-6 or (area / hull_area) < 0.60:
             continue
 
-        circularity = 4.0 * np.pi * area / (peri * peri)
+        hull_peri = float(cv2.arcLength(hull, True))
+        if hull_peri <= 1e-6:
+            continue
+
+        circularity = 4.0 * np.pi * hull_area / (hull_peri * hull_peri)
         if circularity < min_circularity:
             continue
 
-        (cx, cy), (axis1, axis2), angle = cv2.fitEllipse(cnt)
+        initial_ellipse = cv2.fitEllipse(hull)
+        (cx, cy), (axis1, axis2), angle = _refit_ellipse_inliers(hull, initial_ellipse)
         if min(axis1, axis2) <= 1.0:
             continue
 
@@ -192,7 +251,7 @@ def _detect_circles_from_preprocessed(
         if ellipse_area <= 1e-6:
             continue
 
-        area_fit = min(area, ellipse_area) / max(area, ellipse_area)
+        area_fit = min(hull_area, ellipse_area) / max(hull_area, ellipse_area)
         conf = float(np.clip(0.55 * min(circularity, 1.0) + 0.45 * area_fit, 0.0, 1.0))
 
         detections.append(
@@ -209,7 +268,7 @@ def _detect_circles_from_preprocessed(
         )
 
     detections.sort(key=lambda d: d.confidence, reverse=True)
-    return detections
+    return _deduplicate_circles(detections)
 
 
 def detect_rectangles(

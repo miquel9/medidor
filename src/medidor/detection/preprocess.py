@@ -14,11 +14,14 @@ class PreprocessConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     max_dimension: int | None = Field(default=1600, gt=0)
-    clahe_clip_limit: float = Field(default=2.0, gt=0.0)
+    use_bilateral: bool = True
+    bilateral_d: int = Field(default=7, ge=1)
+    bilateral_sigma: float = Field(default=60.0, gt=0.0)
+    clahe_clip_limit: float = Field(default=1.5, gt=0.0)
     clahe_tile_size: tuple[int, int] = (8, 8)
     blur_ksize: int = Field(default=5, ge=1)
-    canny_low: int = Field(default=50, ge=0)
-    canny_high: int = Field(default=150, ge=1)
+    canny_low: int = Field(default=55, ge=0)
+    canny_high: int = Field(default=165, ge=1)
     morph_close_ksize: int = Field(default=3, ge=1)
 
 
@@ -26,11 +29,12 @@ def preprocess_for_edges(
     image_bgr: NDArray[np.uint8],
     config: PreprocessConfig | None = None,
 ) -> tuple[NDArray[np.uint8], NDArray[np.uint8], float]:
-    """Convert BGR image to CLAHE-normalized grayscale and closed Canny edges.
+    """Convert BGR image to normalized grayscale and closed Canny edges.
 
     Optionally downscales large images so detection runs in bounded time,
     returning ``scale_to_original`` to map detected coordinates back to the
-    original pixel space.
+    original pixel space. Uses bilateral filtering by default to suppress
+    surface texture while preserving sharp object boundaries.
 
     Returns:
         Tuple of ``(gray_normalized, edges, scale_to_original)``.
@@ -57,9 +61,18 @@ def preprocess_for_edges(
     )
     gray_norm = np.asarray(clahe.apply(gray), dtype=np.uint8)
 
-    ksize = cfg.blur_ksize if cfg.blur_ksize % 2 == 1 else cfg.blur_ksize + 1
-    blurred = cv2.GaussianBlur(gray_norm, (ksize, ksize), 0)
-    edges = cv2.Canny(blurred, cfg.canny_low, cfg.canny_high)
+    if cfg.use_bilateral:
+        smoothed = cv2.bilateralFilter(
+            gray_norm,
+            cfg.bilateral_d,
+            cfg.bilateral_sigma,
+            cfg.bilateral_sigma,
+        )
+    else:
+        ksize = cfg.blur_ksize if cfg.blur_ksize % 2 == 1 else cfg.blur_ksize + 1
+        smoothed = cv2.GaussianBlur(gray_norm, (ksize, ksize), 0)
+
+    edges = cv2.Canny(smoothed, cfg.canny_low, cfg.canny_high)
 
     if cfg.morph_close_ksize > 1:
         kernel = cv2.getStructuringElement(
