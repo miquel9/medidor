@@ -24,6 +24,7 @@ import cv2
 from medidor import __version__
 from medidor.calibration.image_io import load_image_bgr
 from medidor.catalog.loader import Catalog, CatalogError, load_catalog
+from medidor.catalog.models import Reference
 from medidor.measure.models import COVERAGE_FACTOR
 from medidor.pipeline import MeasurementResult, draw_result, measure_image
 
@@ -102,12 +103,28 @@ def _cmd_vivo(args: argparse.Namespace, catalog: Catalog) -> int:
     return EXIT_OK
 
 
+def _dims_text(ref: Reference) -> str:
+    d = ref.dimensions_mm
+    if d.diameter is not None and d.width is None:
+        text = f"Ø {d.diameter:g} mm"
+        if d.height is not None:
+            text += f", alto {d.height:g} mm"
+        if d.hole_diameter is not None:
+            text += f" (agujero Ø {d.hole_diameter:g})"
+        return text
+    dims = [v for v in (d.length, d.width, d.height) if v is not None]
+    return " × ".join(f"{v:g}" for v in dims) + " mm"
+
+
 def _cmd_referencias(args: argparse.Namespace, catalog: Catalog) -> int:
     refs = catalog.by_category(args.categoria) if args.categoria else catalog.references
+    if args.divisa:
+        refs = tuple(r for r in refs if r.currency == args.divisa.upper())
+    if args.buscar:
+        needle = args.buscar.lower()
+        refs = tuple(r for r in refs if needle in r.id or needle in r.name.lower())
     for ref in refs:
-        dims = ref.dimensions_mm.model_dump(exclude_none=True)
-        dims_txt = " × ".join(f"{v:g}" for v in dims.values())
-        print(f"{ref.id:<24} {ref.name:<40} {dims_txt} mm  (±{ref.tolerance_mm:g})")
+        print(f"{ref.id:<24} {ref.name:<44} {_dims_text(ref)}  (±{ref.tolerance_mm:g})")
     return EXIT_OK
 
 
@@ -256,6 +273,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     refs = sub.add_parser("referencias", help="Lista las referencias del catálogo.")
     refs.add_argument("--categoria", default=None, help="card, coin, banknote, paper, misc.")
+    refs.add_argument("--divisa", default=None, help="Código ISO 4217: EUR, USD, GBP, CHF...")
+    refs.add_argument("--buscar", default=None, help="Texto a buscar en el id o el nombre.")
 
     _add_eval_parser(sub)
     return parser

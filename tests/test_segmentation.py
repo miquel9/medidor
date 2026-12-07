@@ -40,10 +40,11 @@ def test_segment_objects_size_is_unbiased(angle: float, bg: int, fg: int) -> Non
 def test_refine_contour_subpixel_moves_points_onto_the_edge() -> None:
     img = np.full((200, 200), 220, dtype=np.uint8)
     draw_rect_mm(img, (60.0, 60.0), (80.3, 80.3), 1.0, (30, 30, 30))
+    img = np.asarray(cv2.GaussianBlur(img, (0, 0), 0.7), dtype=np.uint8)  # lens blur
     # Pixel outline two pixels outside the true left edge (x = 60.0, pixel-centre coords).
     contour = np.array([[58, y] for y in range(70, 130)], dtype=np.float64)
     refined = refine_contour_subpixel(img, contour)
-    assert np.median(refined[:, 0]) == pytest.approx(60.0, abs=0.15)
+    assert np.median(refined[:, 0]) == pytest.approx(60.0, abs=0.2)
 
 
 def test_segment_objects_respects_downscaling() -> None:

@@ -68,3 +68,27 @@
   dimensions_mm: { length: 57.0, width: 57.0, height: 57.0 }
   tolerance_mm: 1.5
   source: "Especificación clásica 3x3 (verificar por marca)"
+
+- id: lego_brick_2x4
+  name: Pieza LEGO 2 × 4 (vista superior)
+  category: misc
+  shape: rectangle
+  dimensions_mm: { width: 31.8, height: 15.8 }
+  tolerance_mm: 0.05
+  source: "Especificación LEGO (módulo 8 mm − 0,2 mm)"
+
+- id: floppy_35
+  name: Disquete de 3,5 pulgadas
+  category: misc
+  shape: rectangle
+  dimensions_mm: { width: 94, height: 90 }
+  tolerance_mm: 0.3
+  source: "ISO/IEC 9529"
+
+- id: optical_disc_mini_cd
+  name: Mini CD (8 cm)
+  category: misc
+  shape: circle
+  dimensions_mm: { diameter: 80.0, hole_diameter: 15.0 }
+  tolerance_mm: 0.2
+  source: "ECMA-130"

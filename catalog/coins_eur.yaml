@@ -1,6 +1,7 @@
 - id: coin_eur_1c
   name: Moneda de 1 céntimo de euro
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 16.25 }
   tolerance_mm: 0.1
@@ -9,6 +10,7 @@
 - id: coin_eur_2c
   name: Moneda de 2 céntimos de euro
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 18.75 }
   tolerance_mm: 0.1
@@ -17,6 +19,7 @@
 - id: coin_eur_5c
   name: Moneda de 5 céntimos de euro
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 21.25 }
   tolerance_mm: 0.1
@@ -25,6 +28,7 @@
 - id: coin_eur_10c
   name: Moneda de 10 céntimos de euro
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 19.75 }
   tolerance_mm: 0.1
@@ -33,6 +37,7 @@
 - id: coin_eur_20c
   name: Moneda de 20 céntimos de euro
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 22.25 }
   tolerance_mm: 0.1
@@ -41,6 +46,7 @@
 - id: coin_eur_50c
   name: Moneda de 50 céntimos de euro
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 24.25 }
   tolerance_mm: 0.1
@@ -49,6 +55,7 @@
 - id: coin_eur_1
   name: Moneda de 1 euro
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 23.25 }
   tolerance_mm: 0.1
@@ -57,6 +64,7 @@
 - id: coin_eur_2
   name: Moneda de 2 euros
   category: coin
+  currency: EUR
   shape: circle
   dimensions_mm: { diameter: 25.75 }
   tolerance_mm: 0.1

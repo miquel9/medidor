@@ -17,3 +17,52 @@
   source: "ANSI/ASME Y14.1"
   aspect_ratio: 1.294
   notes: "Estándar norteamericano (8.5 x 11 pulgadas)"
+
+- id: paper_a3
+  name: Folio DIN A3
+  category: paper
+  shape: rectangle
+  dimensions_mm: { width: 420, height: 297 }
+  tolerance_mm: 2.0
+  source: "ISO 216"
+
+- id: paper_a5
+  name: Cuartilla DIN A5
+  category: paper
+  shape: rectangle
+  dimensions_mm: { width: 210, height: 148 }
+  tolerance_mm: 1.5
+  source: "ISO 216"
+
+- id: paper_a6
+  name: Octavilla DIN A6 (postal)
+  category: paper
+  shape: rectangle
+  dimensions_mm: { width: 148, height: 105 }
+  tolerance_mm: 1.5
+  source: "ISO 216"
+
+- id: paper_us_legal
+  name: Papel US Legal
+  category: paper
+  shape: rectangle
+  dimensions_mm: { width: 355.6, height: 215.9 }
+  tolerance_mm: 1.5
+  source: "ANSI/ASME Y14.1"
+
+- id: envelope_dl
+  name: Sobre DL
+  category: paper
+  shape: rectangle
+  dimensions_mm: { width: 220, height: 110 }
+  tolerance_mm: 1.5
+  source: "ISO 269"
+
+- id: sticky_note_76
+  name: Nota adhesiva cuadrada (Post-it 76 × 76)
+  category: paper
+  shape: rectangle
+  auto_detect: false
+  dimensions_mm: { width: 76, height: 76 }
+  tolerance_mm: 1.0
+  source: "Formato 3 x 3 in de 3M"

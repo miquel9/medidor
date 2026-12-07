@@ -26,9 +26,10 @@ def _robust_box(
     The plain minimum-area rectangle is set by the single most extreme point
     of each side, so edge noise always inflates it. Here, with the orientation
     of the minimum rectangle, each side is placed at the median of the points
-    lying within ``band_mm`` of the extreme: a straight side is located with
+    lying within ``band_mm`` of the extreme (taken at the 2 % / 98 %
+    percentile, robust to a few stray points): a straight side is located with
     all its points (noise averages out), while a curved object loses at most
-    ``band_mm / 2``.
+    ``band_mm / 2`` plus a negligible percentile cut.
     """
     (cx, cy), (w, h), angle = cv2.minAreaRect(world.astype(np.float32))
     t = math.radians(angle)
@@ -38,7 +39,9 @@ def _robust_box(
     extents: list[tuple[float, float]] = []
     for axis in (axis_a, axis_b):
         proj = rel @ axis
-        lo_raw, hi_raw = float(proj.min()), float(proj.max())
+        # Extremes from the 2nd/98th percentiles: a handful of stray outline points
+        # (a speck of shadow, a burr) must not decide where a side is.
+        lo_raw, hi_raw = (float(v) for v in np.percentile(proj, [2.0, 98.0]))
         lo = float(np.median(proj[proj <= lo_raw + band_mm]))
         hi = float(np.median(proj[proj >= hi_raw - band_mm]))
         extents.append((lo, hi))

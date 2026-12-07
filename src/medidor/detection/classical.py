@@ -13,6 +13,7 @@ from numpy.typing import NDArray
 from medidor.catalog.models import Reference, Shape
 from medidor.detection.models import Detection
 from medidor.detection.preprocess import PreprocessConfig, preprocess_for_edges
+from medidor.detection.subpixel import refine_quad_edges
 
 
 def order_quad_points(pts: NDArray[np.float32]) -> NDArray[np.float32]:
@@ -169,7 +170,9 @@ def _detect_rectangles_from_preprocessed(
             continue
 
         ordered = order_quad_points(approx.reshape(4, 2).astype(np.float32))
-        refined = refine_corners_subpixel(gray, ordered)
+        # Side-line fit handles rounded corners; cornerSubPix is the fallback.
+        line_quad = refine_quad_edges(gray, ordered)
+        refined = line_quad if line_quad is not None else refine_corners_subpixel(gray, ordered)
 
         top, right, bottom, left = _quad_edge_lengths(refined)
         mean_w = 0.5 * (top + bottom)

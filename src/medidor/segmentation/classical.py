@@ -10,6 +10,8 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from pydantic import BaseModel, ConfigDict, Field
 
+from medidor.detection.subpixel import edge_shift_along_normals
+
 
 class Segment(BaseModel):
     """An object outline in original image pixel coordinates."""
@@ -39,9 +41,11 @@ def refine_contour_subpixel(
     A pixel contour of a filled region is quantised and sits on the edge
     pixels, ~0.5 px outside the real boundary on each side, so sizes come out
     ~1 px too large (and morphological fixes just trade it for another bias).
-    Each point is moved to the maximum of the intensity gradient along the
-    local normal (parabolic interpolation of a bilinear profile). Points with
-    no clear edge (gradient below ``min_gradient`` grey levels/px) stay put.
+    Each point is moved to the subpixel edge along its local normal (see
+    :func:`medidor.detection.subpixel.edge_shift_along_normals`). Normals point
+    inwards and the *innermost* strong edge wins, so a dark cast shadow next to
+    the object does not pull the outline outwards. Points with no clear edge
+    stay put.
     """
     pts = np.asarray(contour, dtype=np.float64).reshape(-1, 2)
     n = len(pts)
@@ -51,24 +55,98 @@ def refine_contour_subpixel(
     norm = np.linalg.norm(tangent, axis=1, keepdims=True)
     tangent = tangent / np.maximum(norm, 1e-9)
     normal = np.column_stack([-tangent[:, 1], tangent[:, 0]])
+    # Orient normals inwards: (-ty, tx) points inside for a clockwise outline in
+    # image coordinates (y down), i.e. positive shoelace area.
+    x, y = pts[:, 0], pts[:, 1]
+    signed_area = 0.5 * float(np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y))
+    if signed_area < 0:
+        normal = -normal
 
-    offsets = np.arange(-search_px, search_px + 1e-9, step_px)
-    xs = (pts[:, 0:1] + offsets[None, :] * normal[:, 0:1]).astype(np.float32)
-    ys = (pts[:, 1:2] + offsets[None, :] * normal[:, 1:2]).astype(np.float32)
-    smooth = cv2.GaussianBlur(gray.astype(np.float32), (0, 0), 0.8)
-    profile = np.asarray(
-        cv2.remap(smooth, xs, ys, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE),
-        dtype=np.float64,
+    shift = edge_shift_along_normals(
+        gray,
+        pts,
+        normal,
+        search_px=search_px,
+        step_px=step_px,
+        min_gradient=min_gradient,
+        innermost_ratio=0.5,
     )
-    grad = np.abs(np.gradient(profile, step_px, axis=1))
-    idx = np.clip(np.argmax(grad[:, 1:-1], axis=1) + 1, 1, len(offsets) - 2)
-    rows = np.arange(n)
-    g0, g1, g2 = grad[rows, idx - 1], grad[rows, idx], grad[rows, idx + 1]
-    denom = g0 - 2.0 * g1 + g2
-    frac = np.where(np.abs(denom) > 1e-12, 0.5 * (g0 - g2) / np.where(denom == 0, 1, denom), 0.0)
-    shift = offsets[idx] + np.clip(frac, -0.5, 0.5) * step_px
-    shift = np.where(g1 >= min_gradient, shift, 0.0)
+    shift = np.nan_to_num(shift, nan=0.0)
     return np.asarray(pts + shift[:, None] * normal, dtype=np.float64)
+
+
+SHADOW_CHROMA_TOL = 0.045
+"""Max per-channel chromaticity difference between a shadow and the lit background."""
+
+
+def remove_cast_shadow(
+    color: NDArray[np.uint8],
+    contour: NDArray[np.int32],
+    *,
+    ring_px: int = 12,
+    max_brightness_ratio: float = 0.8,
+    min_kept_fraction: float = 0.35,
+) -> NDArray[np.int32]:
+    """Remove the cast shadow from an object region, returning the new outline.
+
+    A shadow is the *same surface* with less light: its chromaticity
+    ``(B, G, R) / (B + G + R)`` stays close to the background's while its
+    brightness drops. Region pixels that are darker than the surrounding
+    background (estimated in a ring around the region) but keep its
+    chromaticity, and that connect to the region's outer border (shadows are
+    cast outwards), are removed. If that would leave less than
+    ``min_kept_fraction`` of the region (e.g. a dark object whose colour is
+    close to the table's), nothing is removed.
+    """
+    h, w = color.shape[:2]
+    x, y, bw, bh = cv2.boundingRect(contour)
+    pad = ring_px + 4
+    x0, y0 = max(0, x - pad), max(0, y - pad)
+    x1, y1 = min(w, x + bw + pad), min(h, y + bh + pad)
+    roi = cv2.GaussianBlur(color[y0:y1, x0:x1], (3, 3), 0).astype(np.float32)
+    mask = np.zeros((y1 - y0, x1 - x0), dtype=np.uint8)
+    cv2.drawContours(mask, [contour - np.array([x0, y0], dtype=np.int32)], -1, 255, cv2.FILLED)
+
+    k_near = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    k_far = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * ring_px + 1, 2 * ring_px + 1))
+    ring = (cv2.dilate(mask, k_far) > 0) & ~(cv2.dilate(mask, k_near) > 0)
+    if ring.sum() < 20:
+        return contour
+    total = roi.sum(axis=2) + 1e-6
+    chroma = roi / total[..., None]
+    brightness = total / 3.0
+    bg_chroma = np.median(chroma[ring], axis=0)
+    bg_bright = float(np.median(brightness[ring]))
+    if bg_bright < 20.0:
+        return contour  # dark background: shadows are invisible anyway
+
+    inside = mask > 0
+    shadow = (
+        inside
+        & (np.abs(chroma - bg_chroma).max(axis=2) <= SHADOW_CHROMA_TOL)
+        & (brightness <= max_brightness_ratio * bg_bright)
+    ).astype(np.uint8)
+    if not shadow.any():
+        return contour
+    # Keep only shadow blobs touching the region's outer border.
+    border = inside & ~(cv2.erode(mask, k_near) > 0)
+    n, labels = cv2.connectedComponents(shadow)
+    touching = np.unique(labels[border & (shadow > 0)])
+    cast = np.isin(labels, touching[touching > 0])
+    kept = (inside & ~cast).astype(np.uint8) * 255
+    kept = np.asarray(
+        cv2.morphologyEx(
+            kept, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+        ),
+        dtype=np.uint8,
+    )
+    found, _ = cv2.findContours(kept, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not found:
+        return contour
+    best = max(found, key=cv2.contourArea)
+    if cv2.contourArea(best) < min_kept_fraction * cv2.contourArea(contour):
+        return contour
+    return np.asarray(best, dtype=np.int32) + np.array([x0, y0], dtype=np.int32)
 
 
 def _to_segment(
@@ -110,6 +188,7 @@ def segment_objects(
     scale: float,
     *,
     gray: NDArray[np.uint8] | None = None,
+    color: NDArray[np.uint8] | None = None,
     exclude_polygons_px: Sequence[ArrayLike] = (),
     exclude_margin_px: float = 6.0,
     close_ksize: int = 7,
@@ -131,6 +210,8 @@ def segment_objects(
         gray: Grey image at work resolution. When given (recommended), each
             outline is refined to subpixel edges; otherwise the pixel outline
             is returned (~1 px too large per dimension).
+        color: BGR image at work resolution. When given, cast shadows are
+            removed from each region (see :func:`remove_cast_shadow`).
         exclude_polygons_px: Regions (original pixels) to remove, e.g. the
             reference object, so it is not measured as an object.
         exclude_margin_px: Extra margin (original pixels) removed around each
@@ -175,6 +256,8 @@ def segment_objects(
             # Leftovers of an excluded region (e.g. a coin rim just outside the
             # fitted reference outline) are not objects.
             continue
+        if color is not None:
+            cnt = remove_cast_shadow(color, cnt)
         refined = None if gray is None else refine_contour_subpixel(gray, cnt)
         seg = _to_segment(cnt, scale, (work_h, work_w), refined_work=refined)
         if drop_border_touching and seg.touches_border:

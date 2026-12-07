@@ -1,0 +1,55 @@
+- id: coin_aud_5c
+  name: Moneda de 5 centavos AUD
+  category: coin
+  currency: AUD
+  shape: circle
+  dimensions_mm: { diameter: 19.41 }
+  tolerance_mm: 0.1
+  source: "Royal Australian Mint"
+
+- id: coin_aud_10c
+  name: Moneda de 10 centavos AUD
+  category: coin
+  currency: AUD
+  shape: circle
+  dimensions_mm: { diameter: 23.60 }
+  tolerance_mm: 0.1
+  source: "Royal Australian Mint"
+
+- id: coin_aud_20c
+  name: Moneda de 20 centavos AUD
+  category: coin
+  currency: AUD
+  shape: circle
+  dimensions_mm: { diameter: 28.65 }
+  tolerance_mm: 0.1
+  source: "Royal Australian Mint"
+
+- id: coin_aud_50c
+  name: Moneda de 50 centavos AUD
+  category: coin
+  currency: AUD
+  shape: polygon
+  sides: 12
+  dimensions_mm: { diameter: 31.65 }
+  tolerance_mm: 0.1
+  source: "Royal Australian Mint"
+  notes: "Dodecagonal"
+
+- id: coin_aud_1
+  name: Moneda de 1 dólar australiano
+  category: coin
+  currency: AUD
+  shape: circle
+  dimensions_mm: { diameter: 25.00 }
+  tolerance_mm: 0.1
+  source: "Royal Australian Mint"
+
+- id: coin_aud_2
+  name: Moneda de 2 dólares australianos
+  category: coin
+  currency: AUD
+  shape: circle
+  dimensions_mm: { diameter: 20.50 }
+  tolerance_mm: 0.1
+  source: "Royal Australian Mint"

@@ -1,0 +1,62 @@
+- id: coin_chf_5rp
+  name: Moneda de 5 céntimos (Rappen) CHF
+  category: coin
+  currency: CHF
+  shape: circle
+  dimensions_mm: { diameter: 17.15 }
+  tolerance_mm: 0.1
+  source: "Swissmint"
+
+- id: coin_chf_10rp
+  name: Moneda de 10 céntimos (Rappen) CHF
+  category: coin
+  currency: CHF
+  shape: circle
+  dimensions_mm: { diameter: 19.15 }
+  tolerance_mm: 0.1
+  source: "Swissmint"
+
+- id: coin_chf_20rp
+  name: Moneda de 20 céntimos (Rappen) CHF
+  category: coin
+  currency: CHF
+  shape: circle
+  dimensions_mm: { diameter: 21.05 }
+  tolerance_mm: 0.1
+  source: "Swissmint"
+
+- id: coin_chf_050
+  name: Moneda de 1/2 franco suizo
+  category: coin
+  currency: CHF
+  shape: circle
+  dimensions_mm: { diameter: 18.20 }
+  tolerance_mm: 0.1
+  source: "Swissmint"
+
+- id: coin_chf_1
+  name: Moneda de 1 franco suizo
+  category: coin
+  currency: CHF
+  shape: circle
+  dimensions_mm: { diameter: 23.20 }
+  tolerance_mm: 0.1
+  source: "Swissmint"
+
+- id: coin_chf_2
+  name: Moneda de 2 francos suizos
+  category: coin
+  currency: CHF
+  shape: circle
+  dimensions_mm: { diameter: 27.40 }
+  tolerance_mm: 0.1
+  source: "Swissmint"
+
+- id: coin_chf_5
+  name: Moneda de 5 francos suizos
+  category: coin
+  currency: CHF
+  shape: circle
+  dimensions_mm: { diameter: 31.45 }
+  tolerance_mm: 0.1
+  source: "Swissmint"

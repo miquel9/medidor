@@ -1,0 +1,56 @@
+- id: coin_jpy_1
+  name: Moneda de 1 yen
+  category: coin
+  currency: JPY
+  shape: circle
+  dimensions_mm: { diameter: 20.00 }
+  tolerance_mm: 0.1
+  source: "Japan Mint (造幣局)"
+
+- id: coin_jpy_5
+  name: Moneda de 5 yenes
+  category: coin
+  currency: JPY
+  shape: circle
+  dimensions_mm: { diameter: 22.00, hole_diameter: 5.00 }
+  tolerance_mm: 0.1
+  source: "Japan Mint (造幣局)"
+  notes: "Con agujero central"
+
+- id: coin_jpy_10
+  name: Moneda de 10 yenes
+  category: coin
+  currency: JPY
+  shape: circle
+  dimensions_mm: { diameter: 23.50 }
+  tolerance_mm: 0.1
+  source: "Japan Mint (造幣局)"
+
+- id: coin_jpy_50
+  name: Moneda de 50 yenes
+  category: coin
+  currency: JPY
+  shape: circle
+  dimensions_mm: { diameter: 21.00, hole_diameter: 4.00 }
+  tolerance_mm: 0.1
+  source: "Japan Mint (造幣局)"
+  notes: "Con agujero central"
+
+- id: coin_jpy_100
+  name: Moneda de 100 yenes
+  category: coin
+  currency: JPY
+  shape: circle
+  dimensions_mm: { diameter: 22.60 }
+  tolerance_mm: 0.1
+  source: "Japan Mint (造幣局)"
+
+- id: coin_jpy_500
+  name: Moneda de 500 yenes (2021)
+  category: coin
+  currency: JPY
+  shape: circle
+  dimensions_mm: { diameter: 26.50 }
+  tolerance_mm: 0.1
+  source: "Japan Mint (造幣局)"
+  notes: "Bimetálica (serie 2021)"

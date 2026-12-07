@@ -67,6 +67,9 @@ class Reference(BaseModel):
     id: str = Field(min_length=1, pattern=r"^[a-z0-9_]+$")
     name: str = Field(min_length=1)
     category: Category
+    currency: str | None = Field(
+        default=None, pattern=r"^[A-Z]{3}$", description="ISO 4217 code (coins, banknotes)."
+    )
     shape: Shape
     dimensions_mm: Dimensions
     tolerance_mm: float = Field(
@@ -77,6 +80,11 @@ class Reference(BaseModel):
         description="Mandatory official standard or documented source.",
     )
     aspect_ratio: float | None = Field(default=None, gt=0)
+    auto_detect: bool = Field(
+        default=True,
+        description="Try it in automatic reference mode. Off for loosely normalised "
+        "objects whose shape collides with better references (business cards...).",
+    )
     sides: int | None = Field(default=None, ge=3)
     notes: str | None = None
 

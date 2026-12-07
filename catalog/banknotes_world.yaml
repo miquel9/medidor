@@ -1,0 +1,117 @@
+- id: banknote_usd
+  name: Billete de dólar estadounidense (todas las denominaciones)
+  category: banknote
+  currency: USD
+  shape: rectangle
+  dimensions_mm: { width: 156.1, height: 66.3 }
+  tolerance_mm: 0.5
+  source: "U.S. Bureau of Engraving and Printing"
+  notes: "1, 2, 5, 10, 20, 50 y 100 USD miden lo mismo"
+
+- id: banknote_gbp_5
+  name: Billete de 5 libras (polímero)
+  category: banknote
+  currency: GBP
+  shape: rectangle
+  dimensions_mm: { width: 125, height: 65 }
+  tolerance_mm: 1.0
+  source: "Bank of England"
+
+- id: banknote_gbp_10
+  name: Billete de 10 libras (polímero)
+  category: banknote
+  currency: GBP
+  shape: rectangle
+  dimensions_mm: { width: 132, height: 69 }
+  tolerance_mm: 1.0
+  source: "Bank of England"
+
+- id: banknote_gbp_20
+  name: Billete de 20 libras (polímero)
+  category: banknote
+  currency: GBP
+  shape: rectangle
+  dimensions_mm: { width: 139, height: 73 }
+  tolerance_mm: 1.0
+  source: "Bank of England"
+
+- id: banknote_gbp_50
+  name: Billete de 50 libras (polímero)
+  category: banknote
+  currency: GBP
+  shape: rectangle
+  dimensions_mm: { width: 146, height: 77 }
+  tolerance_mm: 1.0
+  source: "Bank of England"
+
+- id: banknote_chf_10
+  name: Billete de 10 francos suizos (9.ª serie)
+  category: banknote
+  currency: CHF
+  shape: rectangle
+  dimensions_mm: { width: 126, height: 70 }
+  tolerance_mm: 1.0
+  source: "Banco Nacional Suizo"
+
+- id: banknote_chf_20
+  name: Billete de 20 francos suizos (9.ª serie)
+  category: banknote
+  currency: CHF
+  shape: rectangle
+  dimensions_mm: { width: 133, height: 70 }
+  tolerance_mm: 1.0
+  source: "Banco Nacional Suizo"
+
+- id: banknote_chf_50
+  name: Billete de 50 francos suizos (9.ª serie)
+  category: banknote
+  currency: CHF
+  shape: rectangle
+  dimensions_mm: { width: 140, height: 70 }
+  tolerance_mm: 1.0
+  source: "Banco Nacional Suizo"
+
+- id: banknote_chf_100
+  name: Billete de 100 francos suizos (9.ª serie)
+  category: banknote
+  currency: CHF
+  shape: rectangle
+  dimensions_mm: { width: 147, height: 70 }
+  tolerance_mm: 1.0
+  source: "Banco Nacional Suizo"
+
+- id: banknote_chf_200
+  name: Billete de 200 francos suizos (9.ª serie)
+  category: banknote
+  currency: CHF
+  shape: rectangle
+  dimensions_mm: { width: 154, height: 70 }
+  tolerance_mm: 1.0
+  source: "Banco Nacional Suizo"
+
+- id: banknote_jpy_1000
+  name: Billete de 1000 yenes (serie 2024)
+  category: banknote
+  currency: JPY
+  shape: rectangle
+  dimensions_mm: { width: 150, height: 76 }
+  tolerance_mm: 1.0
+  source: "Banco de Japón"
+
+- id: banknote_jpy_5000
+  name: Billete de 5000 yenes (serie 2024)
+  category: banknote
+  currency: JPY
+  shape: rectangle
+  dimensions_mm: { width: 156, height: 76 }
+  tolerance_mm: 1.0
+  source: "Banco de Japón"
+
+- id: banknote_jpy_10000
+  name: Billete de 10000 yenes (serie 2024)
+  category: banknote
+  currency: JPY
+  shape: rectangle
+  dimensions_mm: { width: 160, height: 76 }
+  tolerance_mm: 1.0
+  source: "Banco de Japón"

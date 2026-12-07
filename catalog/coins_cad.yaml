@@ -1,0 +1,47 @@
+- id: coin_cad_5c
+  name: Moneda de 5 centavos CAD (nickel)
+  category: coin
+  currency: CAD
+  shape: circle
+  dimensions_mm: { diameter: 21.20 }
+  tolerance_mm: 0.1
+  source: "Royal Canadian Mint"
+
+- id: coin_cad_10c
+  name: Moneda de 10 centavos CAD (dime)
+  category: coin
+  currency: CAD
+  shape: circle
+  dimensions_mm: { diameter: 18.03 }
+  tolerance_mm: 0.1
+  source: "Royal Canadian Mint"
+
+- id: coin_cad_25c
+  name: Moneda de 25 centavos CAD (quarter)
+  category: coin
+  currency: CAD
+  shape: circle
+  dimensions_mm: { diameter: 23.88 }
+  tolerance_mm: 0.1
+  source: "Royal Canadian Mint"
+
+- id: coin_cad_1
+  name: Moneda de 1 dólar canadiense (loonie)
+  category: coin
+  currency: CAD
+  shape: polygon
+  sides: 11
+  dimensions_mm: { diameter: 26.50 }
+  tolerance_mm: 0.1
+  source: "Royal Canadian Mint"
+  notes: "Endecagonal"
+
+- id: coin_cad_2
+  name: Moneda de 2 dólares canadienses (toonie)
+  category: coin
+  currency: CAD
+  shape: circle
+  dimensions_mm: { diameter: 28.00 }
+  tolerance_mm: 0.1
+  source: "Royal Canadian Mint"
+  notes: "Bimetálica"

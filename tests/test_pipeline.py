@@ -9,7 +9,13 @@ import pytest
 from medidor.catalog import Catalog, load_catalog
 from medidor.detection import detect_circles
 from medidor.pipeline import circle_affine_homography, draw_result, measure_image
-from tests.scenes import card_and_object_scene, draw_circle_mm, draw_rect_mm, warp_perspective
+from tests.scenes import (
+    card_and_object_scene,
+    draw_circle_mm,
+    draw_rect_mm,
+    table_photo_scene,
+    warp_perspective,
+)
 
 
 @pytest.fixture(scope="module")
@@ -134,3 +140,29 @@ def test_draw_result_returns_annotated_copy(catalog: Catalog) -> None:
     assert not np.array_equal(out, img)
     gray_out = draw_result(np.asarray(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), np.uint8), result)
     assert gray_out.ndim == 3
+
+
+@pytest.mark.parametrize("shadow", [None, (9.0, 7.0), (-6.0, 10.0)])
+def test_real_like_photo_rounded_card_and_cast_shadow(
+    catalog: Catalog, shadow: tuple[float, float] | None
+) -> None:
+    """Rounded card corners and cast shadows must not bias the measurement.
+
+    Reproduces the first real photo: a bank card (rounded corners, thin edge
+    shadow) gave a ~4 % scale error, and the object's shadow was measured as
+    part of the object (+7 mm).
+    """
+    img = table_photo_scene((60.0, 30.0), object_shadow=shadow)
+    result = measure_image(img, catalog.references, reference_id="card_id1")
+    assert result.ok
+    obj = result.objects[0]
+    assert obj.length.value == pytest.approx(60.0, abs=0.4)
+    assert obj.width.value == pytest.approx(30.0, abs=0.4)
+
+
+def test_dark_object_is_not_mistaken_for_a_shadow(catalog: Catalog) -> None:
+    img = table_photo_scene((50.0, 25.0), object_color=(30, 32, 35), object_shadow=None)
+    result = measure_image(img, catalog.references, reference_id="card_id1")
+    obj = result.objects[0]
+    assert obj.length.value == pytest.approx(50.0, abs=0.5)
+    assert obj.width.value == pytest.approx(25.0, abs=0.5)

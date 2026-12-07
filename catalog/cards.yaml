@@ -22,8 +22,88 @@
   name: Carta de póker estándar
   category: card
   shape: rectangle
+  auto_detect: false
   dimensions_mm: { width: 88.90, height: 63.50 }
   tolerance_mm: 0.5
   source: "USPCC Poker Standard (2.5 x 3.5 in)"
   aspect_ratio: 1.400
   notes: "Puede variar ligeramente según fabricante"
+
+- id: card_id2
+  name: Tarjeta ISO/IEC 7810 ID-2
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 105, height: 74 }
+  tolerance_mm: 0.2
+  source: "ISO/IEC 7810"
+  notes: "Algunos documentos de identidad antiguos y visados"
+
+- id: card_id3
+  name: Página de pasaporte ISO/IEC 7810 ID-3
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 125, height: 88 }
+  tolerance_mm: 0.2
+  source: "ISO/IEC 7810 / ICAO 9303"
+  notes: "Página de datos del pasaporte"
+
+- id: sim_micro
+  name: Tarjeta SIM micro (3FF)
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 15, height: 12 }
+  tolerance_mm: 0.1
+  source: "ETSI TS 102 221"
+
+- id: sim_nano
+  name: Tarjeta SIM nano (4FF)
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 12.3, height: 8.8 }
+  tolerance_mm: 0.1
+  source: "ETSI TS 102 221"
+
+- id: playing_card_bridge
+  name: Carta de bridge estándar
+  category: card
+  shape: rectangle
+  auto_detect: false
+  dimensions_mm: { width: 88.9, height: 57.15 }
+  tolerance_mm: 0.5
+  source: "Tamaño bridge (2.25 x 3.5 in)"
+  notes: "Puede variar ligeramente según fabricante"
+
+- id: business_card_eu
+  name: Tarjeta de visita europea
+  category: card
+  shape: rectangle
+  auto_detect: false
+  dimensions_mm: { width: 85, height: 55 }
+  tolerance_mm: 1.0
+  source: "Tamaño habitual en Europa (no normalizado)"
+  notes: "Comprueba la tuya: hay variantes"
+
+- id: business_card_us
+  name: Tarjeta de visita estadounidense
+  category: card
+  shape: rectangle
+  auto_detect: false
+  dimensions_mm: { width: 88.9, height: 50.8 }
+  tolerance_mm: 1.0
+  source: "Tamaño habitual en EE. UU. (3.5 x 2 in)"
+
+- id: memory_card_sd
+  name: Tarjeta de memoria SD
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 32, height: 24 }
+  tolerance_mm: 0.1
+  source: "SD Association"
+
+- id: memory_card_microsd
+  name: Tarjeta de memoria microSD
+  category: card
+  shape: rectangle
+  dimensions_mm: { width: 15, height: 11 }
+  tolerance_mm: 0.1
+  source: "SD Association"

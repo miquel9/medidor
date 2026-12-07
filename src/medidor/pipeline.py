@@ -23,6 +23,7 @@ from medidor.catalog.models import Reference, Shape
 from medidor.detection.classical import detect_from_catalog_preprocessed
 from medidor.detection.models import Detection
 from medidor.detection.preprocess import PreprocessConfig, preprocess_for_edges
+from medidor.detection.subpixel import material_image, refine_quad_edges
 from medidor.geometry.homography import compute_rectangle_homography
 from medidor.measure.models import ObjectMeasurement
 from medidor.measure.planar import measure_contour
@@ -98,6 +99,29 @@ def _match_score(det: Detection, ref: Reference, aspect_tolerance: float = 0.20)
         return det.confidence
     rel_err = abs(det.aspect_ratio - ref.aspect_ratio) / ref.aspect_ratio
     return det.confidence * max(0.0, 1.0 - rel_err / aspect_tolerance)
+
+
+def _refine_reference_on_material(
+    det: Detection, gray: NDArray[np.uint8], color_work: NDArray[np.uint8], work_scale: float
+) -> Detection:
+    """Re-fit the card sides choosing edges with the help of colour.
+
+    On the grey image the thin dark shadow under a card's edge can be mistaken
+    for the card border (1-2 px, i.e. ~1 % of scale). On the chromaticity
+    image (``material_image``) the shadow looks like the table, but JPEG stores
+    colour at half resolution, so colour only *chooses* the edge and the grey
+    image locates it. Kept only if it agrees with the first fit within 4 px.
+    """
+    assert det.corners is not None
+    quad = np.asarray(det.corners, dtype=np.float64) / work_scale
+    material = material_image(color_work, quad)
+    if material is None:
+        return det
+    refined = refine_quad_edges(gray, quad, guide=material)
+    if refined is None or float(np.max(np.linalg.norm(refined - quad, axis=1))) > 4.0:
+        return det
+    corners = tuple((float(x) * work_scale, float(y) * work_scale) for x, y in refined)
+    return det.model_copy(update={"corners": corners})
 
 
 def _reference_polygon(det: Detection) -> NDArray[np.int32]:
@@ -200,7 +224,7 @@ def measure_image(
             raise KeyError(f"Referencia desconocida: '{reference_id}'")
         candidates = [by_id[reference_id]]
     else:
-        candidates = [r for r in refs if r.shape == Shape.RECTANGLE]
+        candidates = [r for r in refs if r.shape == Shape.RECTANGLE and r.auto_detect]
 
     gray, edges, work_scale = preprocess_for_edges(image, preprocess)
     detections = detect_from_catalog_preprocessed(gray, edges, work_scale, candidates)
@@ -215,7 +239,18 @@ def measure_image(
         warnings.append("No se ha detectado ninguna referencia del catálogo.")
         return _done()
 
+    color_work: NDArray[np.uint8] | None = None
+    if image.ndim == 3:
+        color_work = np.asarray(
+            cv2.resize(image, (edges.shape[1], edges.shape[0]), interpolation=cv2.INTER_AREA)
+            if edges.shape[:2] != image.shape[:2]
+            else image,
+            dtype=np.uint8,
+        )
+
     ref_det = detections[0]
+    if color_work is not None and ref_det.corners is not None:
+        ref_det = _refine_reference_on_material(ref_det, gray, color_work, work_scale)
     assert ref_det.reference_id is not None
     ref = by_id[ref_det.reference_id]
     if reference_id is None:
@@ -238,6 +273,7 @@ def measure_image(
             edges,
             work_scale,
             gray=gray,
+            color=color_work,
             min_area_ratio=min_ratio,
             exclude_polygons_px=[_reference_polygon(ref_det)],
             max_objects=max_objects,
