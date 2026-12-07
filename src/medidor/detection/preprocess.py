@@ -29,7 +29,10 @@ def preprocess_for_edges(
     image_bgr: NDArray[np.uint8],
     config: PreprocessConfig | None = None,
 ) -> tuple[NDArray[np.uint8], NDArray[np.uint8], float]:
-    """Convert BGR image to normalized grayscale and closed Canny edges.
+    """Convert a BGR (or already grayscale) image to normalized grayscale and closed edges.
+
+    Grayscale input is accepted directly so live camera frames can pass the
+    luminance (Y) plane of a YUV420 frame without a colour conversion.
 
     Optionally downscales large images so detection runs in bounded time,
     returning ``scale_to_original`` to map detected coordinates back to the
@@ -54,7 +57,7 @@ def preprocess_for_edges(
         )
         scale_to_original = float(width) / float(new_w)
 
-    gray = cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
+    gray = work_bgr if work_bgr.ndim == 2 else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
     clahe = cv2.createCLAHE(
         clipLimit=cfg.clahe_clip_limit,
         tileGridSize=cfg.clahe_tile_size,

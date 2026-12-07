@@ -36,3 +36,9 @@ native/build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Salidas locales del medidor (fotos de prueba, imágenes anotadas, capturas en vivo)
+/*.jpg
+/*.jpeg
+/*.png
+capturas/

@@ -3,6 +3,7 @@
 from medidor.detection.classical import (
     detect_circles,
     detect_from_catalog,
+    detect_from_catalog_preprocessed,
     detect_rectangles,
     draw_detections,
     order_quad_points,
@@ -16,6 +17,7 @@ __all__ = [
     "PreprocessConfig",
     "detect_circles",
     "detect_from_catalog",
+    "detect_from_catalog_preprocessed",
     "detect_rectangles",
     "draw_detections",
     "order_quad_points",

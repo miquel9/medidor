@@ -1,6 +1,6 @@
 # 📏 Roadmap — Medidor universal con objetos de referencia
 
-> Aplicación **Android** (Flutter) que mide objetos a partir de una fotografía usando como referencia objetos cotidianos de **tamaño normalizado** (tarjetas, monedas, billetes, folios, etc.), con estimación de incertidumbre y fusión de varias referencias. El núcleo de visión se desarrolla y valida en **Python** y se ejecuta **en local, en el móvil**.
+> Aplicación **Android** (Flutter) que mide objetos **en directo con la cámara del móvil** (y también a partir de una foto) usando como referencia objetos cotidianos de **tamaño normalizado** (tarjetas, monedas, billetes, folios, etc.), con estimación de incertidumbre y fusión de varias referencias. El núcleo de visión se desarrolla y valida en **Python** y se ejecuta **en local, en el móvil**.
 > Pensado como proyecto de **portfolio**: modular, evaluado con rigor y ampliable.
 
 ---
@@ -35,6 +35,11 @@
 - **Local primero.** El destino final es que todo se ejecute en el móvil, sin conexión y sin enviar fotos a ningún servidor. Cualquier servidor es solo andamiaje de desarrollo.
 - **Plataforma objetivo: Android** (desarrollo en PC). iOS queda fuera del alcance de la v1 porque requiere un Mac con Xcode.
 - **Python como laboratorio.** Los algoritmos se validan primero en Python; la versión del móvil debe dar los mismos resultados (tests de paridad).
+- **La cámara en directo es la experiencia objetivo.** El usuario apunta con el móvil y ve la medida sobre la imagen, sin hacer fotos; la foto es un caso particular (un fotograma congelado). Consecuencias de diseño desde la Fase 5:
+  - El núcleo es una **función pura por fotograma** (`measure_image`): sin estado, determinista y con su tiempo de proceso medido. Lo que dura entre fotogramas (seguimiento, suavizado, estabilidad) vive aparte (`medidor.live`).
+  - Acepta **escala de grises** directamente: el plano Y de un fotograma YUV420 de Android llega sin conversión de color.
+  - **Presupuesto de latencia:** ≤ 50 ms por fotograma a 960 px en PC (Python) y ≥ 10 fps en el móvil. Si una función nueva lo rompe, se optimiza o se ejecuta cada N fotogramas.
+  - **Promediar fotogramas** mejora la medida (mediana robusta) y permite decir cuándo es estable y se puede congelar.
 
 **Qué se mide (alcance por niveles):**
 
@@ -43,8 +48,10 @@
 | N1 | Largo y ancho de objetos planos sobre una superficie plana |
 | N2 | Perímetro, área, ángulos, distancias entre puntos |
 | N3 | Objetos 3D sencillos (cilindros, esferas, cajas) y alturas |
-| N4 | Objetos definidos por el usuario y vista en vivo / realidad aumentada |
+| N4 | Objetos definidos por el usuario y realidad aumentada (ARCore) |
 | N5 | Personas (opcional) |
+
+> La **vista en vivo** no es un nivel aparte: N1–N3 se miden igual en una foto que en directo, porque el núcleo procesa fotogramas.
 
 ---
 
@@ -92,6 +99,17 @@ flowchart LR
     I --> E
 ```
 
+**Bucle en directo** (prototipo en PC desde la Fase 5, en el móvil desde la Fase 12–13):
+
+```mermaid
+flowchart LR
+    CAM[Cámara: fotograma YUV / BGR] --> DROP[Quedarse solo con el último fotograma]
+    DROP --> CORE[Núcleo por fotograma<br/>measure_image, sin estado]
+    CORE --> SMOOTH[Seguimiento + mediana temporal<br/>medidor.live]
+    SMOOTH --> HUD[Superposición: valor ± incertidumbre<br/>y estado estable / estabilizando]
+    HUD -->|toque o espacio| FREEZE[Congelar y guardar]
+```
+
 **Conceptos clave:**
 
 - **Referencia:** objeto del catálogo con forma, dimensiones, tolerancia y fuente.
@@ -128,8 +146,10 @@ medidor/
 │   ├── fusion/                 # Fusión e incertidumbre
 │   ├── segmentation/           # Segmentación del objeto a medir
 │   ├── measure/                # Motor de medidas (largo, área, ángulo...)
+│   ├── live/                   # Modo en directo: suavizado temporal y visor de PC
 │   ├── devserver/              # Servidor de desarrollo temporal (FastAPI)
-│   └── cli.py                  # Interfaz de línea de comandos
+│   ├── pipeline.py             # Contrato del núcleo: measure_image(fotograma) -> resultado
+│   └── cli.py                  # Interfaz de línea de comandos (medir, vivo, referencias)
 ├── native/                     # Núcleo C++ (si se decide en la Fase 11)
 ├── app/                        # App Flutter (Android) + SQLite
 ├── data/
@@ -152,22 +172,22 @@ medidor/
 |------|--------|---------------|------|
 | 0 | Definición y alcance | 1 sem | Repo y plan listos |
 | 1 | Fundamentos y entorno | 2 sem | Entorno + teoría base |
-| 2 | Catálogo de referencias | 1–2 sem | Catálogo v0 validado |
-| 3 | Detección clásica | 2–3 sem | Detecta tarjeta, A4, monedas |
-| 4 | Geometría y calibración | 2–3 sem | Homografía + calibración |
-| 5 | **MVP por CLI** | 2 sem | 🎯 Primera medida real |
+| 2 | Catálogo de referencias ✅ | 1–2 sem | Catálogo v0 validado |
+| 3 | Detección clásica ✅ | 2–3 sem | Detecta tarjeta, A4, monedas |
+| 4 | Geometría y calibración ✅ | 2–3 sem | Homografía + calibración |
+| 5 | **MVP por CLI + prototipo en vivo (PC)** ✅ | 2 sem | 🎯 Primera medida real |
 | 6 | Dataset y evaluación | 2–3 sem | Métricas de error v1 |
 | 7 | Reconocimiento con ML | 3–4 sem | Detector YOLO entrenado |
 | 8 | Incertidumbre y fusión | 2–3 sem | 🎯 Fusión multi-referencia |
 | 9 | Medidas avanzadas en plano | 2–3 sem | Área, perímetro, ángulos |
 | 10 | Objetos 3D (lata, esferas) | 3–4 sem | PnP y alturas |
 | 11 | Decisión de arquitectura móvil (prueba de concepto) | 2–3 sem | Decisión documentada |
-| 12 | App Flutter + SQLite | 3–4 sem | App con flujo completo |
+| 12 | App Flutter: cámara en vivo + SQLite | 3–4 sem | App con flujo completo |
 | 13 | Núcleo en el dispositivo (offline) | 4–6 sem | 🎯 Demo offline en el móvil |
-| 14 | Captura guiada y UX con sensores | 2–3 sem | Menos errores de usuario |
+| 14 | Guía en vivo y UX con sensores | 2–3 sem | Menos errores de usuario |
 | 15 | Profundidad y sensores (plan B) | 3–4 sem | Medir sin referencia |
 | 16 | Objetos definidos por el usuario | 3–5 sem | Reconoce objetos propios |
-| 17 | Vista en vivo y realidad aumentada | 4–6 sem | ⚠️ Alcance por confirmar (ver la fase) |
+| 17 | Realidad aumentada (ARCore) | 3–5 sem | ⚠️ Alcance por confirmar (ver la fase) |
 | 18 | Personas (opcional) | 2–3 sem | Altura con referencia en la escena |
 | 19 | Calidad, CI y documentación | 2 sem | Proyecto pulido |
 | 20 | Portfolio y publicación | 1–2 sem | 🎯 Demo + informe técnico |
@@ -304,18 +324,31 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 
 ---
 
-### Fase 5 — MVP por línea de comandos 🎯
+### Fase 5 — MVP por línea de comandos + prototipo en vivo 🎯
 
-**Objetivo:** el primer flujo extremo a extremo.
+**Objetivo:** el primer flujo extremo a extremo, válido tanto para una foto como para cada fotograma de la cámara.
 
-**Flujo:** `foto → detectar referencia → homografía → medir largo y ancho de un objeto → resultado`.
+**Flujo:** `fotograma → detectar referencia → homografía → segmentar objetos → medir largo y ancho → valor ± incertidumbre`.
 
 **Tareas:**
-- [ ] Segmentación sencilla del objeto a medir (umbral adaptativo / GrabCut).
-- [ ] Rectángulo mínimo orientado (`minAreaRect`) para largo y ancho.
-- [ ] CLI: `medidor medir foto.jpg --ref card_id1`.
-- [ ] Salida en texto y en imagen anotada.
-- [ ] Incertidumbre básica a partir del error de esquinas y de la tolerancia de la referencia.
+- [x] Segmentación sencilla del objeto a medir: regiones cerradas por bordes (reutilizando el mapa de bordes del detector) y **GrabCut** si el usuario marca una zona (`--roi`).
+- [x] Corrección del sesgo de la segmentación (+2 px por dimensión → −0,2 px de media, medido con rectángulos sintéticos a varios ángulos).
+- [x] Rectángulo mínimo orientado (`minAreaRect`) calculado **en el plano rectificado** (mm), no en la imagen, para que la perspectiva no lo deforme.
+- [x] Referencia circular: corrección afín de la elipse (aviso si la inclinación supera 15°).
+- [x] Refinado radial subpíxel del **borde exterior** de las monedas (antes la elipse se ajustaba al aro interior de las bimetálicas: ~6 % de error de escala).
+- [x] Arreglo: el ángulo de la elipse detectada siempre se refiere al eje mayor.
+- [x] **Contrato del núcleo** `measure_image(...) -> MeasurementResult` puro, determinista, con tiempo de proceso y versión del algoritmo; acepta imágenes en gris.
+- [x] CLI: `medidor medir foto.jpg --ref card_id1 [-o anotada.jpg] [--json] [--roi x,y,w,h]` y `medidor referencias`.
+- [x] Salida en texto, JSON y en imagen anotada.
+- [x] Incertidumbre básica (k = 2) a partir del error de esquinas, la tolerancia de la referencia y la localización de bordes.
+- [x] **Prototipo en vivo en PC:** `medidor vivo --camara 0` (webcam) o `--camara http://IP:8080/video` (la **cámara del móvil por wifi** con apps tipo IP Webcam/DroidCam). Seguimiento del objeto, mediana temporal, indicador de estabilidad, congelar y guardar.
+- [x] Tests extremo a extremo con escenas sintéticas (vista cenital, perspectiva, moneda, gris, ROI, CLI, suavizador).
+- [ ] **Primera medida real con foto propia** (tarjeta + objeto medido con calibre) y anotar el error. ← lo único que falta: requiere tus fotos.
+- [ ] Probar `medidor vivo` con la cámara del móvil y anotar fps y estabilidad reales.
+
+**Resultados en escenas sintéticas:** objeto de 60 × 30 mm → error < 0,4 mm en vista cenital y < 0,6 mm con perspectiva fuerte; con moneda de 2 € < 0,5 mm. En vivo (vídeo sintético 1280×720 con ruido, 960 px de trabajo): ~60 fps en PC y medida estable en 15 fotogramas.
+
+**Limitaciones conocidas (para fases siguientes):** el objeto debe estar en el mismo plano que la referencia; en modo `auto` un objeto rectangular con proporciones parecidas a una referencia puede confundirse (por eso la tarjeta ID-1 es la referencia por defecto); fondos con mucha textura generan regiones espurias (Fase 9: SAM / toque del usuario).
 
 **Entregable:** primera medida real con foto propia, comparada con un calibre.
 
@@ -331,13 +364,14 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 - [ ] Definir el protocolo de captura (ver [sección 8](#8-protocolo-de-evaluación)).
 - [ ] Construir un set de **objetos de prueba con medida verificada** (calibre digital).
 - [ ] Capturar fotos variando: distancia, ángulo, iluminación, fondo, resolución.
+- [ ] Grabar también **clips de vídeo cortos** (5–10 s) de las mismas escenas: el modo en vivo se evalúa por su **estabilidad** (dispersión de la medida entre fotogramas) y por el tiempo hasta medida estable, además del error.
 - [ ] Estructura de metadatos por foto (objeto, referencia, condiciones, medida real).
 - [ ] Script de evaluación que genere tablas y gráficas: error absoluto, relativo, por condición.
 - [ ] Dividir el set en **desarrollo** y **test final** (no tocar este último hasta el final).
 
 **Entregable:** `data/eval/` con ground truth y notebook de resultados.
 
-**Criterio de hecho:** tienes una gráfica "error vs ángulo" y "error vs distancia" para tu MVP.
+**Criterio de hecho:** tienes una gráfica "error vs ángulo" y "error vs distancia" para tu MVP, y la misma comparación entre una foto suelta y la mediana de un clip.
 
 ---
 
@@ -372,6 +406,7 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 - [ ] Fusión de varias referencias: media ponderada por inversa de varianza / mínimos cuadrados.
 - [ ] **RANSAC** o criterios robustos para descartar referencias atípicas.
 - [ ] Comprobación de **consistencia** entre referencias (si dos referencias discrepan, avisar).
+- [ ] **Fusión temporal** en vivo: separar la parte aleatoria de la incertidumbre (se reduce al promediar fotogramas) de la sistemática (tolerancia de la referencia, plano), sustituyendo la mediana simple de `medidor.live`.
 - [ ] Informe de resultado: `valor ± incertidumbre` e intervalo de confianza.
 - [ ] Evaluar si la incertidumbre estimada es **realista** (calibración estadística: ¿el 95 % de las medidas cae en el intervalo del 95 %?).
 
@@ -432,6 +467,7 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 - [ ] **Prueba B, núcleo C++ propio:** OpenCV para Android + CMake + `dart:ffi`. Mismo ejemplo (detectar una tarjeta y calcular la homografía). Medir esfuerzo y rendimiento.
 - [ ] **Prueba C, plan B:** comprobar si Python con OpenCV/NumPy es viable en Android (por ejemplo con Chaquopy). No es la vía preferida.
 - [ ] **Prueba de inferencia:** cargar un modelo pequeño con ONNX Runtime o TFLite desde Flutter y medir la latencia.
+- [ ] **Prueba de flujo de fotogramas:** `startImageStream` del plugin `camera` (CameraX por debajo) → plano Y al núcleo **sin copias** (puntero por FFI) → fps sostenidos y temperatura tras 2 minutos. Es la prueba que decide si el modo en vivo es viable en tu móvil.
 - [ ] Tabla comparativa (esfuerzo, rendimiento, mantenimiento, cobertura de funciones) y **decisión documentada (ADR)**.
 - [ ] Definir el **contrato del núcleo**: estructuras de entrada y salida, idénticas en Python y en el móvil.
 
@@ -447,7 +483,8 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 
 **Tareas:**
 - [ ] Arquitectura de la app por capas (presentación, dominio, datos) y gestión de estado (por ejemplo Riverpod).
-- [ ] Captura desde **cámara** y **galería**, respetando la orientación EXIF.
+- [ ] **Pantalla principal = vista previa de la cámara en vivo** con la superposición de referencia, objeto y medida (estable / estabilizando). Mientras el núcleo no esté en el móvil, los fotogramas se envían al servidor de desarrollo a baja frecuencia.
+- [ ] Botón de **congelar**: guarda el fotograma y la medida suavizada. La galería queda como entrada secundaria (respetando la orientación EXIF).
 - [ ] Pantalla de resultado: imagen anotada, referencia detectada y medidas con incertidumbre.
 - [ ] **Selector manual de referencia** con buscador del catálogo, para cuando la detección falle.
 - [ ] Marcado táctil de puntos y zoom para medidas entre dos puntos.
@@ -458,7 +495,7 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 
 **Entregable:** app con el flujo completo funcionando contra el servidor de desarrollo.
 
-**Criterio de hecho:** haces una foto en el móvil, ves la medida y queda guardada en el historial.
+**Criterio de hecho:** apuntas con el móvil, ves la medida en directo, la congelas y queda guardada en el historial.
 
 ---
 
@@ -471,18 +508,19 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 - [ ] Si hay C++: portar por orden de sencillez (detección clásica, homografía, escala, fusión, medidas), manteniendo funciones puras y sin estado.
 - [ ] Exportar el detector a **ONNX o TFLite** y verificar que da resultados equivalentes a PyTorch.
 - [ ] **Cuantización** y optimización; medir latencia, memoria y consumo en tu móvil.
-- [ ] Ejecutar la inferencia fuera del hilo de la interfaz (isolates) para que la app no se bloquee.
+- [ ] Ejecutar la inferencia fuera del hilo de la interfaz (isolates) para que la app no se bloquee, **descartando fotogramas** si el núcleo va por detrás (siempre se procesa el último).
+- [ ] Portar también el suavizador temporal (`medidor.live`) y cubrirlo con los mismos tests.
 - [ ] **Tests de paridad:** las mismas fotos del set de evaluación en Python y en el móvil, con diferencia de medida dentro de una tolerancia que fijes de antemano.
 - [ ] Retirar el servidor de desarrollo del flujo normal (queda solo como herramienta de desarrollo).
 - [ ] Prueba en **modo avión**.
 
 **Entregable:** app que mide sin conexión.
 
-**Criterio de hecho:** una medida completa en pocos segundos, sin red, con resultados equivalentes a la versión de Python.
+**Criterio de hecho:** medida en directo a ≥ 10 fps, sin red, con resultados equivalentes a la versión de Python.
 
 ---
 
-### Fase 14 — Captura guiada y UX con sensores
+### Fase 14 — Guía en vivo y UX con sensores
 
 **Objetivo:** reducir los errores que vienen del usuario, que suelen ser la mayor fuente de error.
 
@@ -492,7 +530,7 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 - [ ] Avisos de calidad en directo: desenfoque, poca luz, referencia cortada o parcialmente tapada.
 - [ ] Guía visual de encuadre y mensajes de error accionables ("acerca el móvil", "evita el reflejo").
 - [ ] Procedimiento de **calibración de la cámara del móvil** dentro de la app (con un tablero impreso) y almacenamiento de los parámetros.
-- [ ] Modo "varias fotos" para promediar medidas.
+- [ ] Congelado automático cuando la medida es estable y el móvil está quieto (giroscopio).
 - [ ] Prueba de usabilidad con 3–5 personas y recogida de feedback.
 
 **Entregable:** flujo de captura guiado y calibración integrada.
@@ -538,34 +576,29 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 
 ---
 
-### Fase 17 — Vista en vivo y realidad aumentada ⚠️ (alcance por confirmar)
+### Fase 17 — Realidad aumentada (ARCore) ⚠️ (alcance por confirmar)
 
-**Estado:** anotada, pero **sin alcance cerrado**. Depende de tres cosas que solo se pueden saber después de la Fase 13: si tu móvil es compatible con ARCore, cuántos fotogramas por segundo aguanta la detección en el dispositivo y cuánto tiempo queda. Por eso la fase se plantea en **escalones** y empieza con un punto de control.
+**Nota:** la vista en vivo con superposición (antes "escalón A" de esta fase) ya forma parte del núcleo: prototipo en PC en la Fase 5 y en el móvil en las Fases 12–14. Esta fase queda solo para ARCore.
+
+**Estado:** sin alcance cerrado. Depende de si tu móvil es compatible con ARCore y del tiempo que quede.
 
 **Punto de control (antes de empezar):**
 - [ ] Comprobar la **compatibilidad de tu móvil con ARCore** y qué plugin o código nativo permite usarlo desde Flutter (verificar versiones y mantenimiento).
-- [ ] Usar la latencia medida en la Fase 13 para decidir cada cuántos fotogramas se puede detectar.
 - [ ] Decidir hasta qué escalón se llega y dejarlo documentado.
 
-**Escalón A: vista en vivo con superposición (el más probable)**
-- [ ] Vista previa de la cámara con detección ligera de referencias cada N fotogramas.
-- [ ] Superponer el contorno de la referencia y una **medida provisional** sobre la imagen.
-- [ ] Estabilizar la medida promediando los últimos fotogramas y mostrar un indicador de estabilidad.
-- [ ] Congelar y guardar la medida con un toque.
-
-**Escalón B: ARCore (condicionado al punto de control)**
+**Escalón A: ARCore como estimador**
 - [ ] Integrar ARCore (planos, pruebas de impacto y anclas).
 - [ ] Medir entre dos puntos anclados en un plano detectado, con escala métrica.
 - [ ] Usar ARCore como **estimador adicional** en la fusión y contrastarlo con las referencias de catálogo.
 - [ ] Modo "AR sin referencia" con incertidumbre mayor, indicado claramente en la interfaz.
-- [ ] Mostrar la medida como superposición anclada en el espacio.
+- [ ] Mostrar la medida como superposición anclada en el espacio (se mantiene al mover el móvil).
 
-**Escalón C: solo si sobra tiempo**
+**Escalón B: solo si sobra tiempo**
 - [ ] Fusión en tiempo real entre la referencia de catálogo y ARCore.
 
-**Entregable:** el escalón A funcionando y, si el punto de control lo permite, el B.
+**Entregable:** el escalón A si el punto de control lo permite.
 
-**Criterio de hecho:** medidas en vivo estables en tu móvil. Si ARCore no es viable, se documenta el motivo y el proyecto se queda en el escalón A, sin que eso lo deje incompleto.
+**Criterio de hecho:** medidas ancladas estables en tu móvil. Si ARCore no es viable, se documenta el motivo; el proyecto sigue completo porque la vista en vivo no depende de ARCore.
 
 ---
 
@@ -730,7 +763,9 @@ Billete de dólar USA: aprox. 155,96 × 66,29 mm (verificar).
 | Compilar OpenCV/C++ para Android y conectarlo con Flutter | Semanas de bloqueo | Prueba de concepto en la Fase 11 antes de comprometerse; plan B con paquete de Dart |
 | Núcleo en dos lenguajes (Python y móvil) | Resultados distintos | Contrato común y tests de paridad sobre el set de evaluación |
 | Solo Android (sin iOS) | Alcance reducido | Declarado fuera del alcance de la v1; iOS como idea de futuro |
-| Realidad aumentada: dependencia de ARCore y tiempo real en Flutter | Fase sin completar | Alcance por escalones con punto de control; el escalón A (vista en vivo) no depende de ARCore |
+| Realidad aumentada: dependencia de ARCore | Fase sin completar | Fase opcional con punto de control; la vista en vivo no depende de ARCore |
+| Rendimiento en tiempo real en el móvil | Vista en vivo a tirones | Presupuesto de latencia desde la Fase 5, trabajo a resolución reducida, plano Y sin conversión, descarte de fotogramas, detectar cada N fotogramas y seguir entre medias |
+| Medida que "baila" entre fotogramas | Poca confianza del usuario | Mediana temporal, indicador de estabilidad y congelado; la estabilidad se evalúa en la Fase 6 |
 | Objetos del usuario con medidas mal introducidas | Medidas erróneas con apariencia de fiabilidad | Guía de medición, incertidumbre definida por el usuario y menor peso en la fusión |
 | Estimación de altura de personas poco fiable | Resultados engañosos | Fase opcional, incertidumbre alta y avisos explícitos |
 | Reflejos y sombras | Detección fallida | Preprocesado, avisos de calidad, repetir foto |
@@ -785,17 +820,17 @@ Funciones que quedan **fuera del alcance de la v1**. Las que antes figuraban aqu
 | Fases 6–8 | Estadística de errores, intervalos de confianza, mínimos cuadrados, RANSAC |
 | Fase 7 | Detección de objetos, mAP, aumento de datos |
 | Fase 10 | `solvePnP`, ambigüedad de pose, geometría 3D |
-| Fases 11–15 | Flutter, FFI y NDK, SQLite, cuantización, ONNX/TFLite, sensores del móvil |
+| Fases 11–15 | Flutter, FFI y NDK, SQLite, cuantización, ONNX/TFLite, sensores del móvil, flujo de fotogramas de CameraX (YUV420) |
 | Fases 16–18 | Emparejado de características (ORB/SIFT) y RANSAC, ARCore (planos y anclas), estimación de pose humana |
 
 ---
 
 ## ✅ Checklist global de hitos
 
-- [ ] 🎯 **Hito 1 (Fase 5):** primera medida real por CLI.
+- [ ] 🎯 **Hito 1 (Fase 5):** primera medida real por CLI (código y prototipo en vivo listos; falta la validación con foto propia y calibre).
 - [ ] 🎯 **Hito 2 (Fase 8):** fusión multi-referencia con incertidumbre validada.
 - [ ] 🎯 **Hito 3 (Fase 13):** app funcionando en el móvil sin conexión.
-- [ ] **Hito de extensiones (Fases 16–17):** objetos de usuario y vista en vivo funcionando; AR con ARCore según el punto de control.
+- [ ] **Hito de extensiones (Fases 16–17):** objetos de usuario funcionando; AR con ARCore según el punto de control.
 - [ ] 🎯 **Hito 4 (Fase 20):** proyecto publicado con informe y vídeo.
 
-> **Consejo final:** si el tiempo aprieta, el proyecto ya es sólido al llegar a la Fase 8 con una evaluación rigurosa. Todo lo posterior suma, pero el valor diferencial está en medir bien y saber cuánto error tienes. La frontera práctica está en la Fase 13: con la app midiendo sin conexión ya tienes un proyecto completo, y las Fases 14–18 son mejoras que puedes añadir según el tiempo (la realidad aumentada es la más dependiente del hardware).
+> **Consejo final:** si el tiempo aprieta, el proyecto ya es sólido al llegar a la Fase 8 con una evaluación rigurosa. Todo lo posterior suma, pero el valor diferencial está en medir bien y saber cuánto error tienes. La frontera práctica está en la Fase 13: con la app midiendo sin conexión ya tienes un proyecto completo, y las Fases 14–18 son mejoras que puedes añadir según el tiempo (la realidad aumentada es la más dependiente del hardware). La vista en vivo ya no es una extensión: forma parte del núcleo desde la Fase 5.

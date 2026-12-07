@@ -176,6 +176,80 @@ def _refit_ellipse_inliers(
     return cv2.fitEllipse(inliers.astype(np.float32))
 
 
+def refine_ellipse_outer_edge(
+    gray: NDArray[np.uint8],
+    ellipse: tuple[Sequence[float], Sequence[float], float],
+    *,
+    search: tuple[float, float] = (0.92, 1.15),
+    n_rays: int = 180,
+    rel_threshold: float = 0.35,
+    min_ray_fraction: float = 0.5,
+) -> tuple[Sequence[float], Sequence[float], float]:
+    """Snap an ellipse to the *outermost* strong edge around it (subpixel).
+
+    Contour-based fits can lock onto an inner ring (e.g. the inner edge of a
+    bimetallic coin's rim) when the outer boundary has small gaps. Rays are cast
+    from the centre across ``search`` (fractions of the current radius); along
+    each one the outermost gradient peak above ``rel_threshold`` times the
+    strongest response is kept, refined with a parabolic fit, and the ellipse
+    is refitted to those points. Returns the input ellipse if too few rays agree.
+    """
+    (cx, cy), (w, h), ang = ellipse
+    a, b = w / 2.0, h / 2.0
+    if min(a, b) < 6.0:
+        return ellipse
+
+    smoothed = cv2.GaussianBlur(gray, (5, 5), 0).astype(np.float32)
+    gx = cv2.Sobel(smoothed, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(smoothed, cv2.CV_32F, 0, 1, ksize=3)
+
+    n_samples = max(16, int(round((search[1] - search[0]) * max(a, b) * 2)))
+    ts = np.linspace(search[0], search[1], n_samples, dtype=np.float32)
+    phis = np.linspace(0.0, 2.0 * np.pi, n_rays, endpoint=False)
+    rad = np.deg2rad(ang)
+    cos_r, sin_r = np.cos(rad), np.sin(rad)
+    # Boundary point of the current ellipse for each ray (parametric form).
+    ex = a * np.cos(phis)
+    ey = b * np.sin(phis)
+    bx = (cx + ex * cos_r - ey * sin_r).astype(np.float32)
+    by = (cy + ex * sin_r + ey * cos_r).astype(np.float32)
+    dir_x = bx - np.float32(cx)
+    dir_y = by - np.float32(cy)
+
+    map_x = (np.float32(cx) + dir_x[:, None] * ts[None, :]).astype(np.float32)
+    map_y = (np.float32(cy) + dir_y[:, None] * ts[None, :]).astype(np.float32)
+    sgx = cv2.remap(gx, map_x, map_y, cv2.INTER_LINEAR, borderValue=0.0)
+    sgy = cv2.remap(gy, map_x, map_y, cv2.INTER_LINEAR, borderValue=0.0)
+    norm = np.hypot(dir_x, dir_y)[:, None] + 1e-6
+    # Gradient magnitude projected on the ray direction (radial edges only).
+    radial = np.abs(sgx * dir_x[:, None] + sgy * dir_y[:, None]) / norm
+
+    thresh = rel_threshold * float(np.percentile(radial.max(axis=1), 90))
+    if thresh <= 1e-3:
+        return ellipse
+
+    points: list[tuple[float, float]] = []
+    for i in range(n_rays):
+        prof = radial[i]
+        peaks = np.where(
+            (prof[1:-1] >= prof[:-2]) & (prof[1:-1] > prof[2:]) & (prof[1:-1] >= thresh)
+        )[0]
+        if len(peaks) == 0:
+            continue
+        k = int(peaks[-1]) + 1  # outermost peak
+        y0, y1, y2 = float(prof[k - 1]), float(prof[k]), float(prof[k + 1])
+        denom = y0 - 2.0 * y1 + y2
+        offset = 0.5 * (y0 - y2) / denom if abs(denom) > 1e-9 else 0.0
+        t = float(np.interp(k + np.clip(offset, -0.5, 0.5), np.arange(n_samples), ts))
+        points.append((float(cx + dir_x[i] * t), float(cy + dir_y[i] * t)))
+
+    if len(points) < max(8, int(min_ray_fraction * n_rays)):
+        return ellipse
+    pts = np.asarray(points, dtype=np.float32).reshape(-1, 1, 2)
+    refined = cv2.fitEllipse(pts)
+    return _refit_ellipse_inliers(pts, refined)
+
+
 def _deduplicate_circles(detections: list[Detection]) -> list[Detection]:
     """Suppress duplicate overlapping circle detections, keeping highest confidence."""
     kept: list[Detection] = []
@@ -241,12 +315,18 @@ def _detect_circles_from_preprocessed(
             continue
 
         initial_ellipse = cv2.fitEllipse(hull)
-        (cx, cy), (axis1, axis2), angle = _refit_ellipse_inliers(hull, initial_ellipse)
+        fitted = _refit_ellipse_inliers(hull, initial_ellipse)
+        (cx, cy), (axis1, axis2), angle = refine_ellipse_outer_edge(gray, fitted)
         if min(axis1, axis2) <= 1.0:
             continue
 
         major = max(axis1, axis2)
         minor = min(axis1, axis2)
+        # fitEllipse's angle refers to its first axis; normalise it so that
+        # ``angle_deg`` always gives the orientation of the major axis.
+        if axis1 < axis2:
+            angle += 90.0
+        angle = angle % 180.0
         ellipse_area = 0.25 * np.pi * major * minor
         if ellipse_area <= 1e-6:
             continue
@@ -326,7 +406,24 @@ def detect_from_catalog(
 ) -> list[Detection]:
     """Detect candidates matching a set of catalog references in a single image pass."""
     gray, edges, scale = preprocess_for_edges(image_bgr, config)
+    return detect_from_catalog_preprocessed(
+        gray, edges, scale, references, aspect_tolerance=aspect_tolerance
+    )
 
+
+def detect_from_catalog_preprocessed(
+    gray: NDArray[np.uint8],
+    edges: NDArray[np.uint8],
+    scale: float,
+    references: Sequence[Reference],
+    *,
+    aspect_tolerance: float = 0.20,
+) -> list[Detection]:
+    """Like :func:`detect_from_catalog`, reusing an already computed edge map.
+
+    Lets a pipeline preprocess a frame once and share the edges between the
+    reference detector and the object segmenter (important for live video).
+    """
     rect_refs = [r for r in references if r.shape == Shape.RECTANGLE]
     circle_refs = [r for r in references if r.shape == Shape.CIRCLE]
 

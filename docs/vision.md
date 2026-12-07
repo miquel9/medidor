@@ -2,7 +2,7 @@
 
 ## 1. Visión del proyecto
 
-Poder medir objetos prácticamente en cualquier lugar usando solo el teléfono móvil y algún objeto cotidiano de medida normalizada conocida, devolviendo siempre la medida acompañada de su incertidumbre (`valor ± incertidumbre`) y ejecutándose completamente en local sobre Android.
+Poder medir objetos prácticamente en cualquier lugar apuntando con la cámara del teléfono móvil (en directo, sin necesidad de hacer fotos) y algún objeto cotidiano de medida normalizada conocida, devolviendo siempre la medida acompañada de su incertidumbre (`valor ± incertidumbre`) y ejecutándose completamente en local sobre Android.
 
 ## 2. Alcance de la v1
 
@@ -11,7 +11,8 @@ Poder medir objetos prácticamente en cualquier lugar usando solo el teléfono m
   - **N2:** Perímetro, área, ángulos y distancias entre puntos en el plano.
   - **N3:** Objetos 3D sencillos (cilindros, esferas, cajas) y alturas.
 - **Extensiones planificadas (fuera de v1 inicial):**
-  - **N4:** Objetos definidos por el usuario y vista en vivo / realidad aumentada.
+  - **N4:** Objetos definidos por el usuario y realidad aumentada (ARCore).
+- **Modo en directo:** no es un nivel aparte; N1–N3 se miden igual en una foto que en cada fotograma de la cámara (el núcleo es una función pura por fotograma).
   - **N5:** Personas (opcional).
 
 ## 3. Métricas de éxito

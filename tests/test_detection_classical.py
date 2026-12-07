@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
+import pytest
 
 from medidor.catalog import Shape, load_catalog
 from medidor.detection import (
@@ -112,3 +113,19 @@ def test_draw_detections_returns_copy_without_mutating_input() -> None:
     assert annotated.shape == img.shape
     assert np.array_equal(img, original)
     assert not np.array_equal(annotated, original)
+
+
+def test_circle_snaps_to_outer_edge_of_bimetallic_coin() -> None:
+    """A thin, broken outer rim must win over a strong, closed inner ring."""
+    img = np.full((700, 900, 3), 40, dtype=np.uint8)
+    center = (450, 350)
+    cv2.circle(img, center, 200, (120, 170, 200), -1, cv2.LINE_AA)  # outer gold ring
+    cv2.circle(img, center, 186, (230, 230, 230), 3, cv2.LINE_AA)  # bright inner rim edge
+    cv2.circle(img, center, 130, (170, 170, 170), -1, cv2.LINE_AA)  # silver centre
+    for ang in range(0, 360, 45):  # gaps in the outer boundary
+        cv2.ellipse(img, center, (200, 200), 0, ang, ang + 4, (40, 40, 40), 6)
+
+    dets = detect_circles(img)
+    assert dets
+    assert dets[0].axes is not None
+    assert max(dets[0].axes) == pytest.approx(400.0, abs=4.0)
