@@ -155,6 +155,7 @@ def measure_image(
     reference_id: str | None = None,
     roi_px: tuple[int, int, int, int] | None = None,
     max_objects: int = 5,
+    min_object_mm2: float = 100.0,
     preprocess: PreprocessConfig | None = None,
     corner_sigma_px: float = 0.5,
     edge_sigma_px: float = 1.0,
@@ -171,6 +172,9 @@ def measure_image(
         roi_px: Optional ``(x, y, w, h)`` box around the object to measure;
             uses GrabCut instead of automatic edge-based segmentation.
         max_objects: Maximum number of objects measured (largest first).
+        min_object_mm2: Smallest object area considered, in mm² on the plane
+            (default 1 cm²). Physical, so far-away objects are not dropped just
+            for being small in pixels; clamped to 0.02-0.2 % of the image.
         preprocess: Preprocessing configuration (e.g. smaller
             ``max_dimension`` for faster live frames).
         corner_sigma_px: 1σ localisation error of reference corners/axes.
@@ -228,9 +232,13 @@ def measure_image(
         seg = segment_grabcut(image, roi_px)
         segments = [seg] if seg is not None else []
     else:
+        min_area_px = min_object_mm2 / max(scale.mm_per_px, 1e-9) ** 2
+        min_ratio = min(max(min_area_px / float(img_w * img_h), 0.0002), 0.002)
         segments = segment_objects(
             edges,
             work_scale,
+            gray=gray,
+            min_area_ratio=min_ratio,
             exclude_polygons_px=[_reference_polygon(ref_det)],
             max_objects=max_objects,
         )

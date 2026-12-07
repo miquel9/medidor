@@ -1,6 +1,6 @@
 [project]
 name = "medidor"
-version = "0.2.0"
+version = "0.3.0"
 description = "Medidor universal de objetos a partir de fotografías usando referencias de tamaño normalizado."
 readme = "README.md"
 requires-python = ">=3.11"

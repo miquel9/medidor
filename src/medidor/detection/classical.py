@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any
 
@@ -36,6 +37,63 @@ def refine_corners_subpixel(
     pts = corners.reshape(-1, 1, 2).astype(np.float32).copy()
     refined = cv2.cornerSubPix(gray, pts, (win_size, win_size), (-1, -1), criteria)
     return np.asarray(refined.reshape(-1, 2), dtype=np.float32)
+
+
+DEFAULT_FOCAL_FACTOR = 0.75
+"""Focal length prior, as a fraction of the larger image side: phone main cameras
+(~26 mm equivalent, ~65-70° horizontal field of view) have f ≈ 0.72-0.78 × width."""
+
+
+def rectified_aspect_ratio(
+    ordered: NDArray[np.floating[Any]],
+    image_size: tuple[int, int],
+    focal_px: float | None = None,
+) -> float:
+    """True aspect ratio (long / short) of a rectangle seen in perspective.
+
+    The apparent ratio of the quad in the image is distorted by perspective
+    (a card seen at 45° looks ~40 % more elongated). Following Zhang & He,
+    *Whiteboard scanning and image enhancement* (2007), the projective geometry
+    of the 4 corners gives the real ratio once the focal length is known. The
+    paper also estimates the focal from the quad itself, but on the Phase 6
+    evaluation that estimate was unstable (ratios off by up to 25 %), while a
+    typical phone focal keeps the error within ~2 %: use ``focal_px`` from a
+    calibration when available, otherwise :data:`DEFAULT_FOCAL_FACTOR`. In a
+    fronto-parallel view the result equals the apparent ratio for any focal.
+
+    Args:
+        ordered: Corners as (top-left, top-right, bottom-right, bottom-left).
+        image_size: ``(width, height)`` of the image the corners live in.
+        focal_px: Known focal length in pixels of that image (calibration).
+    """
+    w_img, h_img = image_size
+    pts = np.asarray(ordered, dtype=np.float64) - np.array([w_img / 2.0, h_img / 2.0])
+    m1, m2, m4, m3 = (np.array([p[0], p[1], 1.0]) for p in pts)  # TL, TR, BR, BL
+
+    def _apparent() -> float:
+        top, right, bottom, left = (
+            float(np.linalg.norm(pts[(i + 1) % 4] - pts[i])) for i in range(4)
+        )
+        a, b = 0.5 * (top + bottom), 0.5 * (left + right)
+        return max(a, b) / max(min(a, b), 1e-9)
+
+    d2 = float(np.dot(np.cross(m2, m4), m3))
+    d3 = float(np.dot(np.cross(m3, m4), m2))
+    if abs(d2) < 1e-9 or abs(d3) < 1e-9:
+        return _apparent()
+    k2 = float(np.dot(np.cross(m1, m4), m3)) / d2
+    k3 = float(np.dot(np.cross(m1, m4), m2)) / d3
+    n2 = k2 * m2 - m1
+    n3 = k3 * m3 - m1
+
+    f = focal_px if focal_px is not None else DEFAULT_FOCAL_FACTOR * float(max(w_img, h_img))
+    inv = np.array([1.0 / f**2, 1.0 / f**2, 1.0])
+    num = float(np.sum(n2 * n2 * inv))
+    den = float(np.sum(n3 * n3 * inv))
+    if num <= 0 or den <= 0:
+        return _apparent()
+    ratio = math.sqrt(num / den)
+    return max(ratio, 1.0 / ratio)
 
 
 def _quad_edge_lengths(ordered: NDArray[np.float32]) -> tuple[float, float, float, float]:
@@ -89,7 +147,7 @@ def _detect_rectangles_from_preprocessed(
     *,
     target_aspect_ratio: float | None = None,
     aspect_tolerance: float = 0.25,
-    min_area_ratio: float = 0.005,
+    min_area_ratio: float = 0.002,
     max_area_ratio: float = 0.90,
     reference_id: str | None = None,
 ) -> list[Detection]:
@@ -119,7 +177,8 @@ def _detect_rectangles_from_preprocessed(
         if min(mean_w, mean_h) <= 1.0:
             continue
 
-        ratio = max(mean_w, mean_h) / min(mean_w, mean_h)
+        # Perspective-corrected ratio: a tilted card must still match its catalog entry.
+        ratio = rectified_aspect_ratio(refined, (gray.shape[1], gray.shape[0]))
         if target_aspect_ratio is not None:
             rel_diff = abs(ratio - target_aspect_ratio) / target_aspect_ratio
             if rel_diff > aspect_tolerance:
@@ -356,7 +415,7 @@ def detect_rectangles(
     *,
     target_aspect_ratio: float | None = None,
     aspect_tolerance: float = 0.25,
-    min_area_ratio: float = 0.005,
+    min_area_ratio: float = 0.002,
     max_area_ratio: float = 0.90,
     reference_id: str | None = None,
     config: PreprocessConfig | None = None,

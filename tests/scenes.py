@@ -6,8 +6,9 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from medidor.evaluation.synthetic import fill_polygon_exact
+
 CARD_MM = (85.60, 53.98)
-_SHIFT = 4  # fillPoly fixed-point bits -> 1/16 px precision
 
 
 def draw_rect_mm(
@@ -18,12 +19,11 @@ def draw_rect_mm(
     color: tuple[int, int, int],
     angle_deg: float = 0.0,
 ) -> NDArray[np.float64]:
-    """Draw an anti-aliased (optionally rotated) rectangle; return its 4 corners in px."""
+    """Draw an exactly anti-aliased (optionally rotated) rectangle; return its corners in px."""
     w, h = size_mm[0] * px_per_mm, size_mm[1] * px_per_mm
     cx, cy = top_left_px[0] + w / 2.0, top_left_px[1] + h / 2.0
     corners = np.asarray(cv2.boxPoints(((cx, cy), (w, h), angle_deg)), dtype=np.float64)
-    pts = np.round(corners * (1 << _SHIFT)).astype(np.int32)
-    cv2.fillPoly(img, [pts], color, lineType=cv2.LINE_AA, shift=_SHIFT)
+    fill_polygon_exact(img, corners, color)
     return corners
 
 
@@ -34,10 +34,11 @@ def draw_circle_mm(
     px_per_mm: float,
     color: tuple[int, int, int],
 ) -> None:
-    """Draw an anti-aliased filled circle of the given physical diameter."""
-    c = (int(round(center_px[0] * (1 << _SHIFT))), int(round(center_px[1] * (1 << _SHIFT))))
-    r = int(round(diameter_mm * px_per_mm / 2.0 * (1 << _SHIFT)))
-    cv2.circle(img, c, r, color, -1, lineType=cv2.LINE_AA, shift=_SHIFT)
+    """Draw an exactly anti-aliased filled circle of the given physical diameter."""
+    r = diameter_mm * px_per_mm / 2.0
+    t = np.linspace(0.0, 2.0 * np.pi, 720, endpoint=False)
+    poly = np.column_stack([center_px[0] + r * np.cos(t), center_px[1] + r * np.sin(t)])
+    fill_polygon_exact(img, poly, color)
 
 
 def card_and_object_scene(

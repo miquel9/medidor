@@ -19,8 +19,15 @@ data/raw/*
 !data/raw/.gitkeep
 data/annotated/*
 !data/annotated/.gitkeep
+# Evaluación: se versionan los manifiestos (verdad de calibre) y los resultados,
+# no las fotos/vídeos (pesados y privados; guárdalos aparte o con Git LFS/DVC).
 data/eval/*
 !data/eval/.gitkeep
+!data/eval/README.md
+!data/eval/resultados/
+!data/eval/real/
+data/eval/real/*
+!data/eval/real/manifest.yaml
 
 # Flutter / Android
 app/.dart_tool/

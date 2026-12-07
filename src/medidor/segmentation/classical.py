@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 import cv2
 import numpy as np
@@ -24,11 +25,58 @@ class Segment(BaseModel):
         return np.asarray(self.contour_px, dtype=np.float64).reshape(-1, 2)
 
 
+def refine_contour_subpixel(
+    gray: NDArray[np.uint8],
+    contour: NDArray[np.floating[Any]] | NDArray[np.integer[Any]],
+    *,
+    search_px: float = 3.0,
+    step_px: float = 0.25,
+    tangent_span: int = 3,
+    min_gradient: float = 4.0,
+) -> NDArray[np.float64]:
+    """Move every outline point to the subpixel edge along its normal.
+
+    A pixel contour of a filled region is quantised and sits on the edge
+    pixels, ~0.5 px outside the real boundary on each side, so sizes come out
+    ~1 px too large (and morphological fixes just trade it for another bias).
+    Each point is moved to the maximum of the intensity gradient along the
+    local normal (parabolic interpolation of a bilinear profile). Points with
+    no clear edge (gradient below ``min_gradient`` grey levels/px) stay put.
+    """
+    pts = np.asarray(contour, dtype=np.float64).reshape(-1, 2)
+    n = len(pts)
+    if n < 2 * tangent_span + 1:
+        return pts
+    tangent = np.roll(pts, -tangent_span, axis=0) - np.roll(pts, tangent_span, axis=0)
+    norm = np.linalg.norm(tangent, axis=1, keepdims=True)
+    tangent = tangent / np.maximum(norm, 1e-9)
+    normal = np.column_stack([-tangent[:, 1], tangent[:, 0]])
+
+    offsets = np.arange(-search_px, search_px + 1e-9, step_px)
+    xs = (pts[:, 0:1] + offsets[None, :] * normal[:, 0:1]).astype(np.float32)
+    ys = (pts[:, 1:2] + offsets[None, :] * normal[:, 1:2]).astype(np.float32)
+    smooth = cv2.GaussianBlur(gray.astype(np.float32), (0, 0), 0.8)
+    profile = np.asarray(
+        cv2.remap(smooth, xs, ys, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE),
+        dtype=np.float64,
+    )
+    grad = np.abs(np.gradient(profile, step_px, axis=1))
+    idx = np.clip(np.argmax(grad[:, 1:-1], axis=1) + 1, 1, len(offsets) - 2)
+    rows = np.arange(n)
+    g0, g1, g2 = grad[rows, idx - 1], grad[rows, idx], grad[rows, idx + 1]
+    denom = g0 - 2.0 * g1 + g2
+    frac = np.where(np.abs(denom) > 1e-12, 0.5 * (g0 - g2) / np.where(denom == 0, 1, denom), 0.0)
+    shift = offsets[idx] + np.clip(frac, -0.5, 0.5) * step_px
+    shift = np.where(g1 >= min_gradient, shift, 0.0)
+    return np.asarray(pts + shift[:, None] * normal, dtype=np.float64)
+
+
 def _to_segment(
     contour_work: NDArray[np.int32],
     scale: float,
     work_shape: tuple[int, int],
     border_margin: int = 2,
+    refined_work: NDArray[np.float64] | None = None,
 ) -> Segment:
     x, y, w, h = cv2.boundingRect(contour_work)
     height, width = work_shape
@@ -38,7 +86,8 @@ def _to_segment(
         or x + w >= width - border_margin
         or y + h >= height - border_margin
     )
-    pts = contour_work.reshape(-1, 2).astype(np.float64) * scale
+    work_pts = contour_work.reshape(-1, 2) if refined_work is None else refined_work
+    pts = np.asarray(work_pts, dtype=np.float64) * scale
     return Segment(
         contour_px=tuple((float(px), float(py)) for px, py in pts),
         area_px=float(cv2.contourArea(contour_work)) * scale * scale,
@@ -60,6 +109,7 @@ def segment_objects(
     edges: NDArray[np.uint8],
     scale: float,
     *,
+    gray: NDArray[np.uint8] | None = None,
     exclude_polygons_px: Sequence[ArrayLike] = (),
     exclude_margin_px: float = 6.0,
     close_ksize: int = 7,
@@ -78,6 +128,9 @@ def segment_objects(
     Args:
         edges: Binary edge map at work resolution.
         scale: Factor mapping work coordinates to original image pixels.
+        gray: Grey image at work resolution. When given (recommended), each
+            outline is refined to subpixel edges; otherwise the pixel outline
+            is returned (~1 px too large per dimension).
         exclude_polygons_px: Regions (original pixels) to remove, e.g. the
             reference object, so it is not measured as an object.
         exclude_margin_px: Extra margin (original pixels) removed around each
@@ -109,11 +162,8 @@ def segment_objects(
 
     # Opening removes thin bridges left after carving out excluded regions.
     filled = cv2.morphologyEx(filled, cv2.MORPH_OPEN, kernel)
-    # The filled region includes the edge pixels themselves, which inflates each
-    # dimension by ~2 px. A 3x3 erosion removes that bias (measured on synthetic
-    # rectangles at several sizes/angles: mean -0.2 px, std 0.3 px).
-    filled = cv2.erode(filled, np.ones((3, 3), dtype=np.uint8))
-    contours, _ = cv2.findContours(filled, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    # Dense outline (every pixel) so the subpixel refinement has samples all around.
+    contours, _ = cv2.findContours(filled, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 
     segments: list[Segment] = []
     for raw_cnt in contours:
@@ -125,7 +175,8 @@ def segment_objects(
             # Leftovers of an excluded region (e.g. a coin rim just outside the
             # fitted reference outline) are not objects.
             continue
-        seg = _to_segment(cnt, scale, (work_h, work_w))
+        refined = None if gray is None else refine_contour_subpixel(gray, cnt)
+        seg = _to_segment(cnt, scale, (work_h, work_w), refined_work=refined)
         if drop_border_touching and seg.touches_border:
             continue
         segments.append(seg)

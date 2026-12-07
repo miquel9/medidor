@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 
 from medidor.detection import PreprocessConfig, preprocess_for_edges
+from medidor.measure.planar import measure_contour
 from medidor.segmentation import segment_grabcut, segment_objects
+from medidor.segmentation.classical import refine_contour_subpixel
 from tests.scenes import draw_rect_mm
 
 
@@ -17,16 +19,31 @@ def _size_px(contour: np.ndarray) -> tuple[float, float]:
 
 
 @pytest.mark.parametrize("angle", [0.0, 23.0, 67.0])
-def test_segment_objects_size_is_unbiased(angle: float) -> None:
-    """Edge-based outlines match the true size within ~1.5 px at any rotation."""
-    img = np.full((900, 1200, 3), 225, dtype=np.uint8)
-    draw_rect_mm(img, (450.3, 380.7), (250.0, 120.0), 1.0, (40, 40, 40), angle)
-    _, edges, scale = preprocess_for_edges(img)
-    segs = segment_objects(edges, scale)
+@pytest.mark.parametrize(("bg", "fg"), [(225, 40), (40, 200)])
+def test_segment_objects_size_is_unbiased(angle: float, bg: int, fg: int) -> None:
+    """Subpixel outlines match the true size within ~0.4 px at any rotation.
+
+    The scenes are rendered with exact area-coverage anti-aliasing: OpenCV's
+    LINE_AA fill paints ~0.7 px too much per side and hid a -1.8 px bias here.
+    """
+    img = np.full((900, 1200, 3), bg, dtype=np.uint8)
+    draw_rect_mm(img, (450.3, 380.7), (250.0, 120.0), 1.0, (fg, fg, fg), angle)
+    img = np.asarray(cv2.GaussianBlur(img, (0, 0), 0.8), dtype=np.uint8)
+    gray, edges, scale = preprocess_for_edges(img)
+    segs = segment_objects(edges, scale, gray=gray)
     assert len(segs) == 1
-    length, width = _size_px(segs[0].contour_ndarray())
-    assert length == pytest.approx(250.0, abs=1.5)
-    assert width == pytest.approx(120.0, abs=1.5)
+    m = measure_contour(segs[0].contour_ndarray(), np.eye(3), scale_rel_uncertainty=0.0)
+    assert m.length.value == pytest.approx(250.0, abs=0.4)
+    assert m.width.value == pytest.approx(120.0, abs=0.4)
+
+
+def test_refine_contour_subpixel_moves_points_onto_the_edge() -> None:
+    img = np.full((200, 200), 220, dtype=np.uint8)
+    draw_rect_mm(img, (60.0, 60.0), (80.3, 80.3), 1.0, (30, 30, 30))
+    # Pixel outline two pixels outside the true left edge (x = 60.0, pixel-centre coords).
+    contour = np.array([[58, y] for y in range(70, 130)], dtype=np.float64)
+    refined = refine_contour_subpixel(img, contour)
+    assert np.median(refined[:, 0]) == pytest.approx(60.0, abs=0.15)
 
 
 def test_segment_objects_respects_downscaling() -> None:

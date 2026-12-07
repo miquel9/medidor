@@ -4,7 +4,7 @@
 
 ## Estado
 
-Fases 0–5 completadas: catálogo validado, detección clásica de referencias, geometría y calibración, y el **MVP extremo a extremo** con CLI y un **prototipo de medida en vivo** para PC. Siguiente: Fase 6 (dataset y evaluación con fotos reales).
+Fases 0–6 completadas: catálogo validado, detección clásica de referencias, geometría y calibración, el **MVP extremo a extremo** con CLI y **prototipo de medida en vivo**, y la **evaluación sistemática** (`medidor eval`) con un dataset sintético de 288 fotos + clips: error medio **0,35 mm**, 99,6 % de fotos medidas hasta 80 cm y 45° ([informe](data/eval/resultados/sintetico_dev_v0.3.0/informe.md)). Falta capturar el dataset real ([protocolo](docs/protocolo_captura.md)). Siguiente: Fase 7 (reconocimiento con ML).
 
 ## Uso rápido
 
@@ -26,6 +26,16 @@ uv run medidor vivo --camara http://192.168.1.40:8080/video      # cámara del m
 ```
 
 Para usar el móvil, instala una app que publique la cámara como vídeo en la red local (p. ej. *IP Webcam* o *DroidCam*) y pasa su URL. Teclas: `espacio` congelar, `s` guardar (imagen + JSON en `capturas/`), `r` reiniciar seguimiento, `q` salir.
+
+### Evaluar la precisión
+
+```bash
+uv run medidor eval sintetico                                     # genera el dataset sintético
+uv run medidor eval ejecutar data/eval/sintetico/manifest.yaml    # informe en data/eval/resultados/
+uv run medidor eval plantilla data/eval/real > data/eval/real/manifest.yaml   # tus fotos
+uv run medidor eval validar data/eval/real/manifest.yaml
+uv run medidor eval comparar <informe_antes> <informe_despues>
+```
 
 ### Desde Python
 

@@ -176,7 +176,7 @@ medidor/
 | 3 | Detección clásica ✅ | 2–3 sem | Detecta tarjeta, A4, monedas |
 | 4 | Geometría y calibración ✅ | 2–3 sem | Homografía + calibración |
 | 5 | **MVP por CLI + prototipo en vivo (PC)** ✅ | 2 sem | 🎯 Primera medida real |
-| 6 | Dataset y evaluación | 2–3 sem | Métricas de error v1 |
+| 6 | Dataset y evaluación ✅ (falta el dataset real) | 2–3 sem | Métricas de error v1 |
 | 7 | Reconocimiento con ML | 3–4 sem | Detector YOLO entrenado |
 | 8 | Incertidumbre y fusión | 2–3 sem | 🎯 Fusión multi-referencia |
 | 9 | Medidas avanzadas en plano | 2–3 sem | Área, perímetro, ángulos |
@@ -332,7 +332,7 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 
 **Tareas:**
 - [x] Segmentación sencilla del objeto a medir: regiones cerradas por bordes (reutilizando el mapa de bordes del detector) y **GrabCut** si el usuario marca una zona (`--roi`).
-- [x] Corrección del sesgo de la segmentación (+2 px por dimensión → −0,2 px de media, medido con rectángulos sintéticos a varios ángulos).
+- [x] Corrección del sesgo de la segmentación. *(Revisada en la Fase 6: la erosión 3×3 compensaba un defecto del renderizado de las escenas de test; ahora el contorno se refina a subpíxel.)*
 - [x] Rectángulo mínimo orientado (`minAreaRect`) calculado **en el plano rectificado** (mm), no en la imagen, para que la perspectiva no lo deforme.
 - [x] Referencia circular: corrección afín de la elipse (aviso si la inclinación supera 15°).
 - [x] Refinado radial subpíxel del **borde exterior** de las monedas (antes la elipse se ajustaba al aro interior de las bimetálicas: ~6 % de error de escala).
@@ -358,20 +358,50 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 
 ### Fase 6 — Dataset y evaluación
 
-**Objetivo:** medir el error de forma sistemática, no a ojo.
+**Objetivo:** medir el error de forma sistemática, no a ojo, y usar esas medidas para mejorar el algoritmo.
 
-**Tareas:**
-- [ ] Definir el protocolo de captura (ver [sección 8](#8-protocolo-de-evaluación)).
-- [ ] Construir un set de **objetos de prueba con medida verificada** (calibre digital).
-- [ ] Capturar fotos variando: distancia, ángulo, iluminación, fondo, resolución.
-- [ ] Grabar también **clips de vídeo cortos** (5–10 s) de las mismas escenas: el modo en vivo se evalúa por su **estabilidad** (dispersión de la medida entre fotogramas) y por el tiempo hasta medida estable, además del error.
-- [ ] Estructura de metadatos por foto (objeto, referencia, condiciones, medida real).
-- [ ] Script de evaluación que genere tablas y gráficas: error absoluto, relativo, por condición.
-- [ ] Dividir el set en **desarrollo** y **test final** (no tocar este último hasta el final).
+**Herramientas (hechas):**
+- [x] **Protocolo de captura** escrito: [docs/protocolo_captura.md](docs/protocolo_captura.md) (objetos, calibre ×3, niveles de cada variable, convención de nombres, clips, privacidad).
+- [x] **Manifiesto YAML** de verdad de campo (`medidor.evaluation`): objetos con varias lecturas de calibre, condiciones por muestra, fotos y **clips**, pistas de posición opcionales; `medidor eval validar` detecta ficheros que faltan, referencias desconocidas y lecturas de calibre dispersas.
+- [x] `medidor eval plantilla carpeta/` genera el manifiesto a partir de las fotos (deduce distancia, ángulo, luz, fondo y referencia del nombre del fichero).
+- [x] **Reparto desarrollo/test estable** (hash del id, ~80/20) y el test bloqueado salvo `--final`.
+- [x] **Evaluador** (`medidor eval ejecutar`): fotos con `measure_image`; clips fotograma a fotograma igual que el modo en vivo (misma resolución y mismo suavizador). Emparejado medida ↔ objeto real con umbral (un fallo de segmentación cuenta como fallo, no como un error enorme).
+- [x] **Métricas** por grupo y por cada condición: MAE, error relativo, sesgo, desviación, P95, **peor caso** con su muestra, **cobertura del intervalo ±U**, tasa de fallos y tiempo. En vivo: fotograma suelto vs mediana del clip, vibración entre fotogramas, tiempo hasta medida estable y fps.
+- [x] **Informe versionado** en `data/eval/resultados/<dataset>_<split>_v<versión>/`: `informe.md` con gráficas SVG (error por distancia, ángulo, luz, fondo, resolución), `medidas.csv` y `resumen.json` (versión y commit del algoritmo). `medidor eval comparar` enfrenta dos versiones.
+- [x] **Dataset sintético con modelo de cámara real** (`medidor eval sintetico`): homografía `K [r1 r2 t]` con distancia y ángulo físicos, 4 distancias × 4 ángulos × 3 luces × 3 fondos × 2 resoluciones (288 fotos) + 3 clips con temblor de mano. Sirve para probar toda la cadena y como **benchmark de regresión** (test en CI con umbrales que no se pueden empeorar).
 
-**Entregable:** `data/eval/` con ground truth y notebook de resultados.
+**Lo que encontró la evaluación y se corrigió** (sintético, conjunto de desarrollo, 236 fotos + 2 clips):
 
-**Criterio de hecho:** tienes una gráfica "error vs ángulo" y "error vs distancia" para tu MVP, y la misma comparación entre una foto suelta y la mediana de un clip.
+| | v0.2.0 | v0.3.0 |
+|---|---|---|
+| Fotos sin medida (fallos) | 58 % | **0,4 %** |
+| Error absoluto medio | 0,58 mm | **0,35 mm** |
+| P95 del error | 1,46 mm | **1,07 mm** |
+| Fotos a 45° medidas | 0 % | **100 %** (MAE 0,47 mm) |
+| Poca luz: fotos medidas | 1 % | **99 %** |
+| Clip (mediana) | 0,57 mm | **0,12 mm** |
+
+1. **El renderizado de los tests estaba sesgado**: `cv2.fillPoly(LINE_AA)` pinta ~0,7 px de más por lado. Con él se había "calibrado" la erosión de la Fase 5, que en realidad **encogía** los objetos ~1,8 px. Nuevo renderizado por cobertura de área (supermuestreo 8×, error < 0,13 px) en tests y dataset.
+2. **Contorno subpíxel**: cada punto del contorno se lleva al máximo del gradiente a lo largo de su normal, y cada lado de la caja se sitúa en la mediana de los puntos más externos (no en el punto más extremo, que hace crecer la medida con el ruido). Sesgo: −1,8 px → +0,1 px (σ 0,15 px).
+3. **Proporción de la tarjeta corregida de perspectiva** (Zhang y He, 2007): a 45° la tarjeta parece un 40 % más alargada y se rechazaba. Se usa una focal típica de móvil (0,75 × ancho) o la calibrada; estimar la focal desde el propio cuadrilátero resultó inestable.
+4. **Poca luz**: estiramiento de contraste global antes de CLAHE (como la autoexposición), con cuidado de no recortar bordes (recortar desplazaba el borde ~1 px).
+5. **Tamaño mínimo físico**: el área mínima del objeto es ahora 1 cm² en el plano (no un % de la imagen) y la de la tarjeta baja al 0,2 % de la imagen: ya se mide a 80 cm.
+
+**Resultado v0.3.0 por condición (MAE / P95):** 20 cm 0,15 / 0,45 mm · 30 cm 0,28 / 0,80 · 50 cm 0,38 / 1,07 · 80 cm 0,60 / 1,83 mm; 0° 0,32 / 1,11 · 15° 0,30 / 0,92 · 30° 0,34 / 0,98 · 45° 0,47 / 1,52 mm. En vivo: fotograma suelto 0,18 mm vs mediana del clip 0,12 mm, estable en ~0,2 s, vibración 0,13 mm. Informe completo: [data/eval/resultados/sintetico_dev_v0.3.0/informe.md](data/eval/resultados/sintetico_dev_v0.3.0/informe.md).
+
+**Hallazgos para fases siguientes:**
+- La **cobertura del intervalo ±U es del 99 %** (objetivo ~95 %): tras el refinado subpíxel la incertidumbre del borde (1 px) es conservadora → recalibrarla con datos reales en la **Fase 8**.
+- El error crece con la distancia (menos píxeles por mm) y con el fondo con textura; queda un sesgo positivo pequeño (+0,2 mm) a investigar con fotos reales.
+
+**Pendiente (requiere tus fotos):**
+- [ ] Construir el set de **objetos de prueba con medida de calibre** (5–10 objetos).
+- [ ] Capturar fotos y clips siguiendo el protocolo y crear `data/eval/real/manifest.yaml`.
+- [ ] Evaluar en desarrollo, comparar real vs sintético (el sintético no tiene distorsión de lente, reflejos ni esquinas redondeadas) y anotar las diferencias.
+- [ ] Evaluación final única en test (`--split test --final`).
+
+**Entregable:** `data/eval/` con verdad de campo e informes versionados (sustituye al notebook: el informe se regenera con un comando y se compara entre versiones).
+
+**Criterio de hecho:** gráficas "error vs ángulo" y "error vs distancia" y la comparación foto suelta vs mediana del clip **con fotos reales** (con el sintético ya están).
 
 ---
 
@@ -408,9 +438,9 @@ Los hitos 🎯 son puntos en los que ya tienes algo presentable aunque no sigas.
 - [ ] Comprobación de **consistencia** entre referencias (si dos referencias discrepan, avisar).
 - [ ] **Fusión temporal** en vivo: separar la parte aleatoria de la incertidumbre (se reduce al promediar fotogramas) de la sistemática (tolerancia de la referencia, plano), sustituyendo la mediana simple de `medidor.live`.
 - [ ] Informe de resultado: `valor ± incertidumbre` e intervalo de confianza.
-- [ ] Evaluar si la incertidumbre estimada es **realista** (calibración estadística: ¿el 95 % de las medidas cae en el intervalo del 95 %?).
+- [ ] Evaluar si la incertidumbre estimada es **realista** (calibración estadística: ¿el 95 % de las medidas cae en el intervalo del 95 %?). La herramienta ya existe (`medidor eval`, columna *Cobertura ±U*); en el sintético da 99 %, así que hoy la incertidumbre es conservadora.
 
-**Entregable:** módulo `fusion/` y notebook "mejora al fusionar referencias".
+**Entregable:** módulo `fusion/` y un informe de `medidor eval` (antes/después) que muestre la mejora al fusionar referencias.
 
 **Criterio de hecho:** demuestras con datos que fusionar 2–3 referencias reduce el error frente a una sola.
 
@@ -735,12 +765,15 @@ Billete de dólar USA: aprox. 155,96 × 66,29 mm (verificar).
 | Referencia | Tarjeta, moneda, A4, combinaciones |
 | Resolución | Completa y reducida |
 
+Guía práctica paso a paso: [docs/protocolo_captura.md](docs/protocolo_captura.md). Herramienta: `medidor eval` (Fase 6).
+
 **Métricas:**
-- Error absoluto medio (**MAE**) y error relativo (%).
+- Error absoluto medio (**MAE**) y error relativo (%), **sesgo** y P95.
 - Desviación típica del error.
 - **Cobertura del intervalo**: porcentaje de medidas reales dentro del intervalo anunciado.
 - Tasa de fallos de detección.
 - Tiempo de procesado.
+- **En vivo (clips de 5–10 s):** vibración de la medida entre fotogramas, tiempo hasta medida estable, error del fotograma suelto frente a la mediana del clip y fps.
 
 **Buenas prácticas:**
 - Medir cada objeto de prueba con **calibre digital** varias veces y usar la media como verdad.
@@ -765,7 +798,9 @@ Billete de dólar USA: aprox. 155,96 × 66,29 mm (verificar).
 | Solo Android (sin iOS) | Alcance reducido | Declarado fuera del alcance de la v1; iOS como idea de futuro |
 | Realidad aumentada: dependencia de ARCore | Fase sin completar | Fase opcional con punto de control; la vista en vivo no depende de ARCore |
 | Rendimiento en tiempo real en el móvil | Vista en vivo a tirones | Presupuesto de latencia desde la Fase 5, trabajo a resolución reducida, plano Y sin conversión, descarte de fotogramas, detectar cada N fotogramas y seguir entre medias |
-| Medida que "baila" entre fotogramas | Poca confianza del usuario | Mediana temporal, indicador de estabilidad y congelado; la estabilidad se evalúa en la Fase 6 |
+| Medida que "baila" entre fotogramas | Poca confianza del usuario | Mediana temporal, indicador de estabilidad y congelado; la estabilidad se mide con clips en la Fase 6 (`medidor eval`) |
+| Evaluar solo con datos sintéticos | Precisión sobreestimada | El sintético solo sirve como regresión; las cifras que cuentan son las del dataset real y su conjunto de test, que no se toca hasta el final |
+| Tests que validan contra un renderizado defectuoso | Sesgos ocultos "calibrados" contra el propio error | Renderizado por cobertura de área comprobado aparte; cualquier corrección empírica se valida con el evaluador, no solo con un test |
 | Objetos del usuario con medidas mal introducidas | Medidas erróneas con apariencia de fiabilidad | Guía de medición, incertidumbre definida por el usuario y menor peso en la fusión |
 | Estimación de altura de personas poco fiable | Resultados engañosos | Fase opcional, incertidumbre alta y avisos explícitos |
 | Reflejos y sombras | Detección fallida | Preprocesado, avisos de calidad, repetir foto |

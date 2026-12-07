@@ -17,12 +17,39 @@ class PreprocessConfig(BaseModel):
     use_bilateral: bool = True
     bilateral_d: int = Field(default=7, ge=1)
     bilateral_sigma: float = Field(default=60.0, gt=0.0)
+    stretch_contrast: bool = True
+    max_stretch_gain: float = Field(default=4.0, ge=1.0)
     clahe_clip_limit: float = Field(default=1.5, gt=0.0)
     clahe_tile_size: tuple[int, int] = (8, 8)
     blur_ksize: int = Field(default=5, ge=1)
     canny_low: int = Field(default=55, ge=0)
     canny_high: int = Field(default=165, ge=1)
     morph_close_ksize: int = Field(default=3, ge=1)
+
+
+def stretch_contrast(
+    gray: NDArray[np.uint8],
+    max_gain: float = 4.0,
+    percentiles: tuple[float, float] = (0.01, 99.99),
+) -> NDArray[np.uint8]:
+    """Linearly stretch the occupied intensity range to 0-255 (gain capped).
+
+    Dim or washed-out frames otherwise yield gradients too weak for the fixed
+    Canny thresholds (a dark scene lost ~all detections in the Phase 6
+    evaluation). Well-exposed images are left practically unchanged.
+    """
+    lo, hi = (float(v) for v in np.percentile(gray[::2, ::2], percentiles))
+    if hi - lo >= 250.0:
+        return gray
+    min_span = 255.0 / max_gain
+    if hi - lo < min_span:
+        # Nearly uniform frame (or a small object below the percentile): widen the
+        # window around its centre instead of amplifying noise without limit.
+        mid = 0.5 * (lo + hi)
+        lo, hi = mid - min_span / 2.0, mid + min_span / 2.0
+    span = hi - lo
+    lut = np.clip((np.arange(256, dtype=np.float64) - lo) * (255.0 / span), 0, 255)
+    return np.asarray(cv2.LUT(gray, lut.astype(np.uint8)), dtype=np.uint8)
 
 
 def preprocess_for_edges(
@@ -57,7 +84,12 @@ def preprocess_for_edges(
         )
         scale_to_original = float(width) / float(new_w)
 
-    gray = work_bgr if work_bgr.ndim == 2 else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY)
+    gray = np.asarray(
+        work_bgr if work_bgr.ndim == 2 else cv2.cvtColor(work_bgr, cv2.COLOR_BGR2GRAY),
+        dtype=np.uint8,
+    )
+    if cfg.stretch_contrast:
+        gray = stretch_contrast(gray, cfg.max_stretch_gain)
     clahe = cv2.createCLAHE(
         clipLimit=cfg.clahe_clip_limit,
         tileGridSize=cfg.clahe_tile_size,
