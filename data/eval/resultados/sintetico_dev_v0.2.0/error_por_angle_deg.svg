@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" font-family="system-ui, sans-serif" font-size="12">
+<rect width="640" height="320" fill="#ffffff"/>
+<text x="56" y="22" font-size="15" font-weight="600" fill="#1f2328">Error por ángulo (°)</text>
+<text x="56" y="38" fill="#656d76">Barra: error absoluto medio (mm) · línea: percentil 95 · abajo: fallos / muestras</text>
+<line x1="56" x2="624" y1="256.0" y2="256.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="260.0" text-anchor="end" fill="#656d76">0</text>
+<line x1="56" x2="624" y1="223.0" y2="223.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="227.0" text-anchor="end" fill="#656d76">0.25</text>
+<line x1="56" x2="624" y1="190.0" y2="190.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="194.0" text-anchor="end" fill="#656d76">0.5</text>
+<line x1="56" x2="624" y1="157.0" y2="157.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="161.0" text-anchor="end" fill="#656d76">0.75</text>
+<line x1="56" x2="624" y1="124.0" y2="124.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="128.0" text-anchor="end" fill="#656d76">1</text>
+<line x1="56" x2="624" y1="91.0" y2="91.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="95.0" text-anchor="end" fill="#656d76">1.25</text>
+<line x1="56" x2="624" y1="58.0" y2="58.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="62.0" text-anchor="end" fill="#656d76">1.5</text>
+<path d="M99.0,256.0 V172.4 Q99.0,168.4 103.0,168.4 H151.0 Q155.0,168.4 155.0,172.4 V256.0 Z" fill="#3b6fd4"><title>0: MAE 0.66 mm, P95 1.44 mm, máx 1.74 mm</title></path>
+<text x="127.0" y="162.4" text-anchor="middle" fill="#1f2328">0.66</text>
+<line x1="161.0" x2="161.0" y1="256.0" y2="65.6" stroke="#1d2b44" stroke-width="2"/><line x1="157.0" x2="165.0" y1="65.6" y2="65.6" stroke="#1d2b44" stroke-width="2"/>
+<text x="127.0" y="274.0" text-anchor="middle" fill="#1f2328">0</text>
+<text x="127.0" y="290.0" text-anchor="middle" fill="#656d76">20/53</text>
+<path d="M241.0,256.0 V193.6 Q241.0,189.6 245.0,189.6 H293.0 Q297.0,189.6 297.0,193.6 V256.0 Z" fill="#3b6fd4"><title>15: MAE 0.50 mm, P95 1.47 mm, máx 1.57 mm</title></path>
+<text x="269.0" y="183.6" text-anchor="middle" fill="#1f2328">0.50</text>
+<line x1="303.0" x2="303.0" y1="256.0" y2="62.0" stroke="#1d2b44" stroke-width="2"/><line x1="299.0" x2="307.0" y1="62.0" y2="62.0" stroke="#1d2b44" stroke-width="2"/>
+<text x="269.0" y="274.0" text-anchor="middle" fill="#1f2328">15</text>
+<text x="269.0" y="290.0" text-anchor="middle" fill="#656d76">30/64</text>
+<path d="M383.0,256.0 V184.3 Q383.0,180.3 387.0,180.3 H435.0 Q439.0,180.3 439.0,184.3 V256.0 Z" fill="#3b6fd4"><title>30: MAE 0.57 mm, P95 1.42 mm, máx 1.68 mm</title></path>
+<text x="411.0" y="174.3" text-anchor="middle" fill="#1f2328">0.57</text>
+<line x1="445.0" x2="445.0" y1="256.0" y2="68.5" stroke="#1d2b44" stroke-width="2"/><line x1="441.0" x2="449.0" y1="68.5" y2="68.5" stroke="#1d2b44" stroke-width="2"/>
+<text x="411.0" y="274.0" text-anchor="middle" fill="#1f2328">30</text>
+<text x="411.0" y="290.0" text-anchor="middle" fill="#656d76">31/64</text>
+<text x="553.0" y="250.0" text-anchor="middle" fill="#656d76">sin datos</text>
+<text x="553.0" y="274.0" text-anchor="middle" fill="#1f2328">45</text>
+<text x="553.0" y="290.0" text-anchor="middle" fill="#656d76">55/55</text>
+<line x1="56" x2="624" y1="256.0" y2="256.0" stroke="#656d76" stroke-width="1"/>
+</svg>

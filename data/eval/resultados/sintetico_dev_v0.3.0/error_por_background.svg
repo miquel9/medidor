@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" font-family="system-ui, sans-serif" font-size="12">
+<rect width="640" height="320" fill="#ffffff"/>
+<text x="56" y="22" font-size="15" font-weight="600" fill="#1f2328">Error por fondo</text>
+<text x="56" y="38" fill="#656d76">Barra: error absoluto medio (mm) · línea: percentil 95 · abajo: fallos / muestras</text>
+<line x1="56" x2="624" y1="256.0" y2="256.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="260.0" text-anchor="end" fill="#656d76">0</text>
+<line x1="56" x2="624" y1="223.0" y2="223.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="227.0" text-anchor="end" fill="#656d76">0.25</text>
+<line x1="56" x2="624" y1="190.0" y2="190.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="194.0" text-anchor="end" fill="#656d76">0.5</text>
+<line x1="56" x2="624" y1="157.0" y2="157.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="161.0" text-anchor="end" fill="#656d76">0.75</text>
+<line x1="56" x2="624" y1="124.0" y2="124.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="128.0" text-anchor="end" fill="#656d76">1</text>
+<line x1="56" x2="624" y1="91.0" y2="91.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="95.0" text-anchor="end" fill="#656d76">1.25</text>
+<line x1="56" x2="624" y1="58.0" y2="58.0" stroke="#e4e7eb" stroke-width="1"/>
+<text x="48" y="62.0" text-anchor="end" fill="#656d76">1.5</text>
+<path d="M122.7,256.0 V226.5 Q122.7,222.5 126.7,222.5 H174.7 Q178.7,222.5 178.7,226.5 V256.0 Z" fill="#3b6fd4"><title>liso_claro: MAE 0.25 mm, P95 0.70 mm, máx 1.81 mm</title></path>
+<text x="150.7" y="216.5" text-anchor="middle" fill="#1f2328">0.25</text>
+<line x1="184.7" x2="184.7" y1="256.0" y2="163.5" stroke="#1d2b44" stroke-width="2"/><line x1="180.7" x2="188.7" y1="163.5" y2="163.5" stroke="#1d2b44" stroke-width="2"/>
+<text x="150.7" y="274.0" text-anchor="middle" fill="#1f2328">liso_claro</text>
+<text x="150.7" y="290.0" text-anchor="middle" fill="#656d76">0/79</text>
+<path d="M312.0,256.0 V219.1 Q312.0,215.1 316.0,215.1 H364.0 Q368.0,215.1 368.0,219.1 V256.0 Z" fill="#3b6fd4"><title>liso_oscuro: MAE 0.31 mm, P95 1.04 mm, máx 2.49 mm</title></path>
+<text x="340.0" y="209.1" text-anchor="middle" fill="#1f2328">0.31</text>
+<line x1="374.0" x2="374.0" y1="256.0" y2="119.1" stroke="#1d2b44" stroke-width="2"/><line x1="370.0" x2="378.0" y1="119.1" y2="119.1" stroke="#1d2b44" stroke-width="2"/>
+<text x="340.0" y="274.0" text-anchor="middle" fill="#1f2328">liso_oscuro</text>
+<text x="340.0" y="290.0" text-anchor="middle" fill="#656d76">0/72</text>
+<path d="M501.3,256.0 V195.6 Q501.3,191.6 505.3,191.6 H553.3 Q557.3,191.6 557.3,195.6 V256.0 Z" fill="#3b6fd4"><title>textura: MAE 0.49 mm, P95 1.37 mm, máx 3.42 mm</title></path>
+<text x="529.3" y="185.6" text-anchor="middle" fill="#1f2328">0.49</text>
+<line x1="563.3" x2="563.3" y1="256.0" y2="75.0" stroke="#1d2b44" stroke-width="2"/><line x1="559.3" x2="567.3" y1="75.0" y2="75.0" stroke="#1d2b44" stroke-width="2"/>
+<text x="529.3" y="274.0" text-anchor="middle" fill="#1f2328">textura</text>
+<text x="529.3" y="290.0" text-anchor="middle" fill="#656d76">1/85</text>
+<line x1="56" x2="624" y1="256.0" y2="256.0" stroke="#656d76" stroke-width="1"/>
+</svg>
